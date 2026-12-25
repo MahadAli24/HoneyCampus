@@ -1,0 +1,33 @@
+/* HoneyCampus theme: dark navy, white, subtle blue */
+:root {
+  --hc-navy: #0b1f3a;
+  --hc-blue: #3b82f6;
+  --hc-bg: #f4f7fb;
+}
+
+body {
+  background-color: var(--hc-bg);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.hc-navbar {
+  background-color: var(--hc-navy);
+  border-bottom: 3px solid var(--hc-blue);
+}
+
+.hc-brand {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.hc-tagline {
+  color: #9db4d6;
+  font-size: 0.9rem;
+}
+
+.hc-card {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgba(11, 31, 58, 0.08);
+}

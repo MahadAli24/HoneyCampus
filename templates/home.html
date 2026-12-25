@@ -1,0 +1,58 @@
+{% extends "base.html" %} {% block title %}HoneyCampus - Phase 1{% endblock %}
+{% block content %}
+<div class="hc-card mb-4">
+  <h4>✅ Phase 1 is working</h4>
+  <p class="mb-0">
+    Flask is running and the SQLite database has been created. This page is
+    temporary and will be replaced by the login page in Phase 2.
+  </p>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="hc-card h-100">
+      <h5>Database tables</h5>
+      <ul class="mb-0">
+        {% for table in tables %}
+        <li>{{ table["name"] }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="hc-card h-100">
+      <h5>Demo users</h5>
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in users %}
+          <tr>
+            <td>{{ user["id"] }}</td>
+            <td>{{ user["username"] }}</td>
+            <td>{{ user["full_name"] }}</td>
+            <td><span class="badge bg-primary">{{ user["role"] }}</span></td>
+            <td>
+              {% if user["status"] == "active" %}
+              <span class="badge bg-success">active</span>
+              {% else %}
+              <span class="badge bg-danger">disabled</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+    
