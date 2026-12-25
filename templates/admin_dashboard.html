@@ -1,0 +1,11 @@
+{% extends "base.html" %} {% block title %}Security Dashboard - HoneyCampus{%
+endblock %} {% block content %}
+<h3 class="mb-3">Security Dashboard</h3>
+
+<div class="hc-card">
+  <p class="mb-0">
+    Welcome, {{ g.user["full_name"] }}. The statistics, alerts and charts are
+    built in Phase 5. For now this page proves the admin role works.
+  </p>
+</div>
+{% endblock %}

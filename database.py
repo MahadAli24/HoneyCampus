@@ -1,8 +1,9 @@
 # database.py
 # Handles everything related to the SQLite database:
-# connection, table creation, and demo data.
+# connection, table creation, demo data, and small helper functions.
 
 import os
+import sys
 import sqlite3
 from datetime import datetime
 from werkzeug.security import generate_password_hash
@@ -15,9 +16,9 @@ DB_PATH = os.path.join(DB_FOLDER, "honeycampus.db")
 # DEMONSTRATION ACCOUNTS ONLY (synthetic data).
 # Format: (username, password, full name, role)
 DEMO_USERS = [
-    ("admin",    "Admin@123",   "Ayesha Malik",  "admin"),
-    ("student1", "Student@123", "Ali Raza",      "student"),
-    ("student2", "Student@123", "Fatima Noor",   "student"),
+    ("admin",    "Admin@123",   "Ayesha Malik",   "admin"),
+    ("student1", "Student@123", "Ali Raza",       "student"),
+    ("student2", "Student@123", "Fatima Noor",    "student"),
     ("faculty1", "Faculty@123", "Dr. Imran Shah", "faculty"),
     ("faculty2", "Faculty@123", "Dr. Sana Iqbal", "faculty"),
 ]
@@ -31,7 +32,7 @@ def current_time():
 def get_connection():
     """Open a connection to the database."""
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row          # lets us use row["username"]
+    conn.row_factory = sqlite3.Row            # lets us use row["username"]
     conn.execute("PRAGMA foreign_keys = ON")  # make SQLite enforce foreign keys
     return conn
 
@@ -138,11 +139,68 @@ def init_db():
     conn.close()
 
 
-# Running "python database.py" directly lets you check the database quickly
+# ---------- Small helper functions used by app.py ----------
+# The "?" placeholders are parameterized queries: user input is never pasted
+# directly into the SQL text, which prevents SQL injection.
+
+def get_user_by_username(username):
+    conn = get_connection()
+    user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    conn.close()
+    return user
+
+
+def get_user_by_id(user_id):
+    conn = get_connection()
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    conn.close()
+    return user
+
+
+def log_activity(user_id, activity_type, description, resource_id=None):
+    """Save one activity record. user_id can be None (e.g. unknown username).
+    The integrity_hmac column stays empty for now; Phase 6 will fill it."""
+    conn = get_connection()
+    conn.execute(
+        "INSERT INTO activity_logs (user_id, activity_type, description, resource_id, timestamp) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (user_id, activity_type, description, resource_id, current_time()),
+    )
+    conn.commit()
+    conn.close()
+
+
+def set_user_status(username, status):
+    """Enable or disable an account. (Phase 5 will call this from the admin dashboard.)"""
+    conn = get_connection()
+    conn.execute("UPDATE users SET status = ? WHERE username = ?", (status, username))
+    conn.commit()
+    conn.close()
+
+
+# ---------- Quick command-line checks ----------
+#   python database.py                  -> show users and the last 10 activity logs
+#   python database.py disable student2 -> disable an account (for testing)
+#   python database.py enable student2  -> enable it again
 if __name__ == "__main__":
     init_db()
+
+    if len(sys.argv) == 3 and sys.argv[1] in ("disable", "enable"):
+        new_status = "disabled" if sys.argv[1] == "disable" else "active"
+        set_user_status(sys.argv[2], new_status)
+        print(sys.argv[2], "is now", new_status)
+
     print("Database ready at:", DB_PATH)
     conn = get_connection()
+    print("\nUsers:")
     for row in conn.execute("SELECT id, username, role, status FROM users"):
-        print(row["id"], row["username"], row["role"], row["status"])
+        print(" ", row["id"], row["username"], row["role"], row["status"])
+
+    print("\nLast 10 activity logs:")
+    logs = conn.execute(
+        "SELECT id, user_id, activity_type, description, timestamp "
+        "FROM activity_logs ORDER BY id DESC LIMIT 10"
+    ).fetchall()
+    for row in logs:
+        print(" ", row["id"], row["timestamp"], row["activity_type"], "| user", row["user_id"], "|", row["description"])
     conn.close()
