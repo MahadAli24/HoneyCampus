@@ -1,0 +1,180 @@
+{% extends "base.html" %} {% from "macros.html" import severity_badge,
+status_badge, activity_table %} {% block title %}Incident #{{
+incident["incident_id"] }} - HoneyCampus{% endblock %} {% block content %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <h3 class="mb-0">Incident #{{ incident["incident_id"] }}</h3>
+  {{ severity_badge(incident["severity"]) }} {{ status_badge(incident["status"])
+  }}
+</div>
+
+<div class="row g-4 mb-4">
+  {# ----- Alert details ----- #}
+  <div class="col-lg-7">
+    <div class="hc-card h-100">
+      <div class="hc-section-title">Alert details</div>
+      <table class="table table-sm mb-0">
+        <tr>
+          <th style="width: 35%">Alert type</th>
+          <td>{{ incident["alert_type"].replace("_", " ").title() }}</td>
+        </tr>
+        <tr>
+          <th>Description</th>
+          <td>{{ incident["message"] }}</td>
+        </tr>
+        <tr>
+          <th>Alert time</th>
+          <td>{{ incident["alert_created"] }}</td>
+        </tr>
+        <tr>
+          <th>Resource</th>
+          <td>
+            {% if incident["resource_title"] %} {{ incident["resource_title"] }}
+            {% if incident["is_decoy"] == 1 %}<span class="badge bg-danger"
+              >Monitored decoy</span
+            >{% endif %} {% else %}-{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th>Incident opened</th>
+          <td>{{ incident["incident_created"] }}</td>
+        </tr>
+        <tr>
+          <th>Last updated</th>
+          <td>
+            {{ incident["updated_at"] }} (by {{ incident["updated_by_name"] or
+            "-" }})
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  {# ----- Account involved ----- #}
+  <div class="col-lg-5">
+    <div class="hc-card h-100">
+      <div class="hc-section-title">Account involved</div>
+      {% if incident["user_id"] %}
+      <table class="table table-sm mb-3">
+        <tr>
+          <th style="width: 35%">Name</th>
+          <td>{{ incident["full_name"] }}</td>
+        </tr>
+        <tr>
+          <th>Username</th>
+          <td>{{ incident["username"] }}</td>
+        </tr>
+        <tr>
+          <th>Role</th>
+          <td>{{ incident["role"] }}</td>
+        </tr>
+        <tr>
+          <th>Account status</th>
+          <td>
+            {% if incident["user_status"] == "active" %}
+            <span class="badge bg-success">active</span>
+            {% else %}
+            <span class="badge bg-danger">disabled</span>
+            {% endif %}
+          </td>
+        </tr>
+      </table>
+
+      {% if incident["alert_type"] == "FAILED_LOGINS" %}
+      <p class="small text-muted">
+        These failed attempts were made <em>against</em> this account. The
+        person typing may not be the account owner.
+      </p>
+      {% endif %} {# Disable / enable button. Nothing is disabled automatically.
+      #}
+      <form
+        method="post"
+        action="{{ url_for('change_user_status', user_id=incident['user_id']) }}"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input
+          type="hidden"
+          name="incident_id"
+          value="{{ incident['incident_id'] }}"
+        />
+        {% if incident["user_status"] == "active" %}
+        <input type="hidden" name="action" value="disable" />
+        <button type="submit" class="btn btn-danger btn-sm">
+          Disable account
+        </button>
+        {% else %}
+        <input type="hidden" name="action" value="enable" />
+        <button type="submit" class="btn btn-success btn-sm">
+          Re-enable account
+        </button>
+        {% endif %}
+      </form>
+      {% else %}
+      <p class="text-muted mb-0">No account is linked to this alert.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ----- Investigation form ----- #}
+<div class="hc-card mb-4">
+  <div class="hc-section-title">Investigation</div>
+  <form
+    method="post"
+    action="{{ url_for('update_incident_status', incident_id=incident['incident_id']) }}"
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <label class="form-label" for="notes">Administrator notes</label>
+    <textarea
+      class="form-control mb-3"
+      id="notes"
+      name="notes"
+      rows="3"
+      maxlength="500"
+    >
+{{ incident["admin_notes"] or "" }}</textarea
+    >
+
+    {% if incident["status"] != "under_investigation" and incident["status"] !=
+    "resolved" %}
+    <button
+      type="submit"
+      name="new_status"
+      value="under_investigation"
+      class="btn btn-warning btn-sm"
+    >
+      Mark under investigation
+    </button>
+    {% endif %} {% if incident["status"] != "resolved" %}
+    <button
+      type="submit"
+      name="new_status"
+      value="resolved"
+      class="btn btn-success btn-sm"
+    >
+      Mark resolved
+    </button>
+    {% else %}
+    <button
+      type="submit"
+      name="new_status"
+      value="open"
+      class="btn btn-outline-secondary btn-sm"
+    >
+      Reopen incident
+    </button>
+    {% endif %}
+    <a href="{{ url_for('incidents') }}" class="btn btn-outline-primary btn-sm"
+      >Back to incidents</a
+    >
+  </form>
+</div>
+
+{# ----- Related activity ----- #}
+<div class="hc-card">
+  <div class="hc-section-title">
+    Related activity (latest 20 events by this account)
+  </div>
+  {{ activity_table(related_logs) }}
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %} {% from "macros.html" import activity_table %} {%
+block title %}Activity Logs - HoneyCampus{% endblock %} {% block content %}
+<h3 class="mb-1">Activity Logs</h3>
+<p class="text-muted mb-3">The latest 100 recorded events, newest first.</p>
+
+<div class="hc-card">{{ activity_table(logs) }}</div>
+{% endblock %}

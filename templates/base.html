@@ -35,8 +35,13 @@
           <a href="{{ url_for('exam_schedule') }}">Exam Schedule</a>
           <a href="{{ url_for('faculty_resources') }}">Faculty Resources</a>
           {% elif g.user["role"] == "admin" %}
-          <a href="{{ url_for('admin_dashboard') }}">Security Dashboard</a>
+          <div class="hc-nav-label">Security</div>
+          <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+          <a href="{{ url_for('admin_alerts') }}">Alerts</a>
           <a href="{{ url_for('incidents') }}">Incidents</a>
+          <a href="{{ url_for('admin_logs') }}">Activity Logs</a>
+          <a href="{{ url_for('users_page') }}">Users</a>
+          <div class="hc-nav-label">University Portal</div>
           <a href="{{ url_for('academic_records') }}">Academic Records</a>
           <a href="{{ url_for('exam_schedule') }}">Exam Schedule</a>
           <a href="{{ url_for('student_resources') }}">Student Resources</a>

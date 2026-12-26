@@ -1,11 +1,99 @@
-{% extends "base.html" %} {% block title %}Security Dashboard - HoneyCampus{%
-endblock %} {% block content %}
-<h3 class="mb-3">Security Dashboard</h3>
+{% extends "base.html" %} {% from "macros.html" import stat_card, bar_chart,
+alert_table, activity_table %} {% block title %}Security Dashboard -
+HoneyCampus{% endblock %} {% block content %}
+<h3 class="mb-1">Security Dashboard</h3>
+<p class="text-muted mb-4">
+  Welcome, {{ g.user["full_name"] }}. Live overview of HoneyCampus activity.
+</p>
+
+{# ----- Statistic cards ----- #}
+<div class="row g-3 mb-4">
+  {{ stat_card("Total users", stats["total_users"], "blue") }} {{
+  stat_card("Active users", stats["active_users"], "green") }} {{
+  stat_card("Disabled users", stats["disabled_users"], "orange") }} {{
+  stat_card("Total security alerts", stats["total_alerts"], "blue") }} {{
+  stat_card("High-priority alerts", stats["high_alerts"], "red") }} {{
+  stat_card("Decoy interactions", stats["decoy_interactions"], "red") }} {{
+  stat_card("Unresolved incidents", stats["unresolved_incidents"], "orange") }}
+</div>
+
+{# ----- Charts ----- #}
+<div class="row g-4 mb-4">
+  <div class="col-md-6">
+    <div class="hc-card h-100">
+      <div class="hc-section-title">Alerts by type</div>
+      {{ bar_chart(alert_bars, true) }}
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="hc-card h-100">
+      <div class="hc-section-title">Decoy interactions by resource</div>
+      {{ bar_chart(decoy_bars, false) }}
+    </div>
+  </div>
+</div>
+
+{# ----- Incidents summary ----- #}
+<div class="hc-card mb-4">
+  <div class="hc-section-title">Incidents</div>
+  <div class="row text-center">
+    <div class="col-4">
+      <a
+        href="{{ url_for('incidents', status='open') }}"
+        class="text-decoration-none"
+      >
+        <div class="hc-stat-number text-danger">
+          {{ stats["incidents_open"] }}
+        </div>
+        <div class="hc-stat-label">Open</div>
+      </a>
+    </div>
+    <div class="col-4">
+      <a
+        href="{{ url_for('incidents', status='under_investigation') }}"
+        class="text-decoration-none"
+      >
+        <div class="hc-stat-number text-warning">
+          {{ stats["incidents_investigating"] }}
+        </div>
+        <div class="hc-stat-label">Under investigation</div>
+      </a>
+    </div>
+    <div class="col-4">
+      <a
+        href="{{ url_for('incidents', status='resolved') }}"
+        class="text-decoration-none"
+      >
+        <div class="hc-stat-number text-success">
+          {{ stats["incidents_resolved"] }}
+        </div>
+        <div class="hc-stat-label">Resolved</div>
+      </a>
+    </div>
+  </div>
+</div>
+
+{# ----- Recent alerts ----- #}
+<div class="hc-card mb-4">
+  <div class="d-flex justify-content-between align-items-center">
+    <div class="hc-section-title">Recent security alerts</div>
+    <a
+      href="{{ url_for('admin_alerts') }}"
+      class="btn btn-outline-primary btn-sm mb-2"
+      >View all</a
+    >
+  </div>
+  {{ alert_table(recent_alerts) }}
+</div>
+
+{# ----- Recent activity ----- #}
+<div class="hc-card mb-4">
+  <div class="hc-section-title">Recent suspicious activities</div>
+  {{ activity_table(suspicious) }}
+</div>
 
 <div class="hc-card">
-  <p class="mb-0">
-    Welcome, {{ g.user["full_name"] }}. The statistics, alerts and charts are
-    built in Phase 5. For now this page proves the admin role works.
-  </p>
+  <div class="hc-section-title">Recent login activities</div>
+  {{ activity_table(logins) }}
 </div>
 {% endblock %}

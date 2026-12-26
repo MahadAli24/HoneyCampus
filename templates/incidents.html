@@ -1,0 +1,30 @@
+{% extends "base.html" %} {% from "macros.html" import alert_table %} {% block
+title %}Incidents - HoneyCampus{% endblock %} {% block content %}
+<h3 class="mb-3">Incidents</h3>
+
+{# Filter buttons #}
+<div class="mb-3">
+  <a
+    href="{{ url_for('incidents') }}"
+    class="btn btn-sm {{ 'btn-primary' if current_status is none else 'btn-outline-primary' }}"
+    >All</a
+  >
+  <a
+    href="{{ url_for('incidents', status='open') }}"
+    class="btn btn-sm {{ 'btn-primary' if current_status == 'open' else 'btn-outline-primary' }}"
+    >Open</a
+  >
+  <a
+    href="{{ url_for('incidents', status='under_investigation') }}"
+    class="btn btn-sm {{ 'btn-primary' if current_status == 'under_investigation' else 'btn-outline-primary' }}"
+    >Under investigation</a
+  >
+  <a
+    href="{{ url_for('incidents', status='resolved') }}"
+    class="btn btn-sm {{ 'btn-primary' if current_status == 'resolved' else 'btn-outline-primary' }}"
+    >Resolved</a
+  >
+</div>
+
+<div class="hc-card">{{ alert_table(incidents) }}</div>
+{% endblock %}

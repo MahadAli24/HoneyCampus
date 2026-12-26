@@ -1,0 +1,6 @@
+{% extends "base.html" %} {% from "macros.html" import alert_table %} {% block
+title %}Security Alerts - HoneyCampus{% endblock %} {% block content %}
+<h3 class="mb-3">Security Alerts</h3>
+
+<div class="hc-card">{{ alert_table(alerts) }}</div>
+{% endblock %}

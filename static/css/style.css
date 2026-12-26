@@ -26,6 +26,7 @@ body {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
 }
 
 .hc-sidebar-brand {
@@ -38,7 +39,7 @@ body {
   background: rgba(255, 255, 255, 0.08);
   border-radius: 8px;
   padding: 0.75rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .hc-user-name {
@@ -50,9 +51,9 @@ body {
   display: block;
   color: #c9d6ea;
   text-decoration: none;
-  padding: 0.55rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 6px;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
 }
 
 .hc-nav a:hover {
@@ -60,13 +61,24 @@ body {
   color: #ffffff;
 }
 
+/* Small section titles in the sidebar */
+.hc-nav-label {
+  color: #7f93b3;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 1rem 0.75rem 0.3rem;
+}
+
 .hc-logout {
   margin-top: auto; /* pushes the logout button to the bottom */
+  padding-top: 1rem;
 }
 
 .hc-content {
   flex: 1;
   padding: 2rem;
+  min-width: 0; /* lets wide tables scroll instead of stretching the page */
 }
 
 /* Login page: card centered on the screen */
@@ -93,6 +105,40 @@ body {
   box-shadow: 0 2px 8px rgba(11, 31, 58, 0.08);
 }
 
+.hc-section-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--hc-navy);
+  margin-bottom: 0.75rem;
+}
+
+/* Dashboard statistic cards */
+.hc-stat {
+  border-left: 5px solid var(--hc-blue);
+}
+
+.hc-stat-number {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--hc-navy);
+  line-height: 1.1;
+}
+
+.hc-stat-label {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.hc-stat-red {
+  border-left-color: #dc2626;
+}
+.hc-stat-orange {
+  border-left-color: #f59e0b;
+}
+.hc-stat-green {
+  border-left-color: #16a34a;
+}
+
 /* Small screens: sidebar goes on top */
 @media (max-width: 768px) {
   .hc-layout {
@@ -105,5 +151,8 @@ body {
   }
   .hc-logout {
     margin-top: 1rem;
+  }
+  .hc-content {
+    padding: 1rem;
   }
 }

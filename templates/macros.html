@@ -1,0 +1,118 @@
+{# macros.html: small reusable pieces used by several admin pages #} {# Coloured
+badge for alert severity #} {% macro severity_badge(severity) %} {% if severity
+== "high" %}<span class="badge bg-danger">HIGH</span> {% elif severity ==
+"medium" %}<span class="badge bg-warning text-dark">MEDIUM</span> {% else
+%}<span class="badge bg-secondary">LOW</span>{% endif %} {% endmacro %} {#
+Coloured badge for incident status #} {% macro status_badge(status) %} {% if
+status == "open" %}<span class="badge bg-danger">Open</span> {% elif status ==
+"under_investigation" %}<span class="badge bg-warning text-dark"
+  >Under investigation</span
+>
+{% else %}<span class="badge bg-success">Resolved</span>{% endif %} {% endmacro
+%} {# Coloured badge for the type of activity #} {% macro
+activity_badge(activity_type) %} {% if activity_type == "DECOY_ACCESS" %}<span
+  class="badge bg-danger"
+  >{{ activity_type }}</span
+>
+{% elif activity_type in ["ACCESS_DENIED", "LOGIN_FAILED", "LOGIN_BLOCKED"]
+%}<span class="badge bg-warning text-dark">{{ activity_type }}</span> {% elif
+activity_type == "ADMIN_ACTION" %}<span class="badge bg-info text-dark"
+  >{{ activity_type }}</span
+>
+{% else %}<span class="badge bg-secondary">{{ activity_type }}</span>{% endif %}
+{% endmacro %} {# One statistic card on the dashboard #} {% macro
+stat_card(label, value, color) %}
+<div class="col-6 col-lg-3">
+  <div class="hc-card hc-stat hc-stat-{{ color }}">
+    <div class="hc-stat-number">{{ value }}</div>
+    <div class="hc-stat-label">{{ label }}</div>
+  </div>
+</div>
+{% endmacro %} {# Simple bar chart made with Bootstrap progress bars (no
+JavaScript needed) #} {% macro bar_chart(bars, pretty_labels) %} {% for bar in
+bars %}
+<div class="mb-3">
+  <div class="d-flex justify-content-between small">
+    <span
+      >{{ bar["label"].replace("_", " ").title() if pretty_labels else
+      bar["label"] }}</span
+    >
+    <strong>{{ bar["count"] }}</strong>
+  </div>
+  <div class="progress" style="height: 10px">
+    <div class="progress-bar" style="width: {{ bar['percent'] }}%;"></div>
+  </div>
+</div>
+{% else %}
+<p class="text-muted mb-0">No data yet.</p>
+{% endfor %} {% endmacro %} {# Table of activity log entries #} {% macro
+activity_table(logs) %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>User</th>
+        <th>Activity</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in logs %}
+      <tr>
+        <td class="text-nowrap">{{ l["timestamp"] }}</td>
+        <td>{{ l["username"] or "unknown" }}</td>
+        <td>{{ activity_badge(l["activity_type"]) }}</td>
+        <td>{{ l["description"] }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="4" class="text-muted">No activity yet.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %} {# Table of alerts, each with its incident status and an Open
+button #} {% macro alert_table(alerts) %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Time</th>
+        <th>Severity</th>
+        <th>Type</th>
+        <th>Account</th>
+        <th>Details</th>
+        <th>Incident</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in alerts %}
+      <tr>
+        <td>{{ a["alert_id"] }}</td>
+        <td class="text-nowrap">{{ a["created_at"] }}</td>
+        <td>{{ severity_badge(a["severity"]) }}</td>
+        <td>{{ a["alert_type"].replace("_", " ").title() }}</td>
+        <td>{{ a["username"] or "-" }}</td>
+        <td>{{ a["message"] }}</td>
+        <td>{{ status_badge(a["incident_status"]) }}</td>
+        <td>
+          <a
+            href="{{ url_for('incident_detail', incident_id=a['incident_id']) }}"
+            class="btn btn-primary btn-sm"
+            >Open</a
+          >
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" class="text-muted">No alerts yet.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

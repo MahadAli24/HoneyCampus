@@ -1,6 +1,6 @@
 # app.py
 # Main Flask application: login, sessions, role-based access control,
-# the university portal pages and the decoy monitoring.
+# the university portal, decoy monitoring and the administrator pages.
 
 import os
 import secrets
@@ -16,6 +16,11 @@ from database import (
 )
 from security import get_csrf_token, check_csrf
 from detection import check_decoy_access, check_failed_logins, check_denied_access
+from admin_helpers import (
+    INCIDENT_STATUSES, get_dashboard_stats, get_alert_rows, get_recent_suspicious,
+    get_recent_logins, get_all_logs, get_related_logs, get_incident, get_all_users,
+    update_incident, set_account_status, get_alert_bars, get_decoy_bars,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -57,6 +62,7 @@ PERMISSIONS = {
     "faculty_resources":   ["faculty", "admin"],
     "security_dashboard":  ["admin"],
     "incident_management": ["admin"],
+    "user_management":     ["admin"],
 }
 
 # Where each role lands after logging in
@@ -183,7 +189,7 @@ def dashboard():
 
 
 # ---------------------------------------------------------------
-# DASHBOARDS
+# STUDENT AND FACULTY DASHBOARDS
 # ---------------------------------------------------------------
 @app.route("/student")
 @login_required
@@ -197,13 +203,6 @@ def student_dashboard():
 @permission_required("faculty_dashboard")
 def faculty_dashboard():
     return render_template("faculty_dashboard.html")
-
-
-@app.route("/admin")
-@login_required
-@permission_required("security_dashboard")
-def admin_dashboard():
-    return render_template("admin_dashboard.html")
 
 
 # ---------------------------------------------------------------
@@ -308,12 +307,127 @@ def view_resource(resource_id):
     return render_template("resource_view.html", resource=resource)
 
 
+# ---------------------------------------------------------------
+# ADMINISTRATOR: SECURITY DASHBOARD, ALERTS, LOGS
+# ---------------------------------------------------------------
+@app.route("/admin")
+@login_required
+@permission_required("security_dashboard")
+def admin_dashboard():
+    return render_template(
+        "admin_dashboard.html",
+        stats=get_dashboard_stats(),
+        recent_alerts=get_alert_rows(limit=5),
+        suspicious=get_recent_suspicious(8),
+        logins=get_recent_logins(8),
+        alert_bars=get_alert_bars(),
+        decoy_bars=get_decoy_bars(),
+    )
+
+
+@app.route("/admin/alerts")
+@login_required
+@permission_required("security_dashboard")
+def admin_alerts():
+    return render_template("alerts.html", alerts=get_alert_rows())
+
+
+@app.route("/admin/logs")
+@login_required
+@permission_required("security_dashboard")
+def admin_logs():
+    return render_template("activity_logs.html", logs=get_all_logs(100))
+
+
+# ---------------------------------------------------------------
+# ADMINISTRATOR: INCIDENT MANAGEMENT
+# ---------------------------------------------------------------
 @app.route("/incidents")
 @login_required
 @permission_required("incident_management")
 def incidents():
-    return render_template("stub.html", title="Incidents",
-                           message="Access granted. Incident management is built in Phase 5.")
+    # Optional filter, e.g. /incidents?status=open (only known statuses are accepted)
+    status = request.args.get("status")
+    if status not in INCIDENT_STATUSES:
+        status = None
+    return render_template("incidents.html", incidents=get_alert_rows(status=status),
+                           current_status=status)
+
+
+@app.route("/incidents/<int:incident_id>")
+@login_required
+@permission_required("incident_management")
+def incident_detail(incident_id):
+    incident = get_incident(incident_id)
+    if incident is None:
+        abort(404)
+
+    related_logs = []
+    if incident["user_id"] is not None:
+        related_logs = get_related_logs(incident["user_id"], 20)
+    return render_template("incident_detail.html", incident=incident, related_logs=related_logs)
+
+
+@app.route("/incidents/<int:incident_id>/update", methods=["POST"])
+@login_required
+@permission_required("incident_management")
+def update_incident_status(incident_id):
+    check_csrf()
+    if get_incident(incident_id) is None:
+        abort(404)
+
+    new_status = request.form.get("new_status", "")
+    notes = request.form.get("notes", "").strip()[:500]   # validate: limit the length
+
+    if new_status not in INCIDENT_STATUSES:
+        flash("Invalid incident status.", "danger")
+        return redirect(url_for("incident_detail", incident_id=incident_id))
+
+    update_incident(incident_id, new_status, notes, g.user["id"])
+    readable_status = new_status.replace("_", " ")
+    # Every administrator action is recorded in the audit log
+    log_activity(g.user["id"], "ADMIN_ACTION",
+                 "Set incident #" + str(incident_id) + " to '" + readable_status + "'")
+    flash("Incident #" + str(incident_id) + " is now: " + readable_status + ".", "success")
+    return redirect(url_for("incident_detail", incident_id=incident_id))
+
+
+# ---------------------------------------------------------------
+# ADMINISTRATOR: USER ACCOUNTS
+# ---------------------------------------------------------------
+@app.route("/users")
+@login_required
+@permission_required("user_management")
+def users_page():
+    return render_template("users.html", users=get_all_users())
+
+
+@app.route("/users/<int:user_id>/status", methods=["POST"])
+@login_required
+@permission_required("user_management")
+def change_user_status(user_id):
+    check_csrf()
+    target = get_user_by_id(user_id)
+    action = request.form.get("action", "")
+    incident_id = request.form.get("incident_id", type=int)   # set when coming from an incident page
+
+    if target is None or action not in ("disable", "enable"):
+        flash("Invalid request.", "danger")
+    elif target["id"] == g.user["id"]:
+        flash("You cannot disable your own account.", "danger")
+    else:
+        if action == "disable":
+            set_account_status(target["id"], "disabled")
+            log_activity(g.user["id"], "ADMIN_ACTION", "Disabled account '" + target["username"] + "'")
+            flash("Account '" + target["username"] + "' has been disabled.", "warning")
+        else:
+            set_account_status(target["id"], "active")
+            log_activity(g.user["id"], "ADMIN_ACTION", "Re-enabled account '" + target["username"] + "'")
+            flash("Account '" + target["username"] + "' has been re-enabled.", "success")
+
+    if incident_id is not None:
+        return redirect(url_for("incident_detail", incident_id=incident_id))
+    return redirect(url_for("users_page"))
 
 
 @app.errorhandler(400)
