@@ -557,5 +557,6 @@ def bad_request(error):
 
 
 if __name__ == "__main__":
-    # debug=True is convenient while developing. We turn it off for the final demo.
-    app.run(debug=True)
+    # debug=False for the final demo: the debugger console must never be exposed.
+    # Change it back to True while you are still editing the code.
+    app.run(debug=False)
