@@ -1,16 +1,21 @@
 # app.py
-# Main Flask application: login, logout, sessions and role-based access control.
+# Main Flask application: login, sessions, role-based access control,
+# the university portal pages and the decoy monitoring.
 
 import os
 import secrets
 from datetime import timedelta
 from functools import wraps
 
-from flask import Flask, render_template, request, redirect, url_for, session, flash, g
+from flask import Flask, render_template, request, redirect, url_for, session, flash, g, abort
 from werkzeug.security import check_password_hash
 
-from database import init_db, get_user_by_username, get_user_by_id, log_activity
+from database import (
+    init_db, get_user_by_username, get_user_by_id, log_activity,
+    get_resource, get_visible_resources, get_academic_records, get_exam_schedule,
+)
 from security import get_csrf_token, check_csrf
+from detection import check_decoy_access
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -34,20 +39,21 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"     # extra protection against for
 app.permanent_session_lifetime = timedelta(minutes=30)  # auto logout after 30 minutes
 app.jinja_env.globals["csrf_token"] = get_csrf_token    # lets templates call {{ csrf_token() }}
 
-# Create the database and demo users if they do not exist yet
+# Create the database, demo users and demo data if they do not exist yet
 init_db()
 
 
 # ---------------------------------------------------------------
 # ROLE-BASED ACCESS CONTROL (RBAC)
-# One simple table: which roles may use which resource.
-# To change who can access what, edit only this dictionary.
+# One simple table: which roles may open which PAGE.
+# (Individual documents also have their own allowed_roles in the database.)
 # ---------------------------------------------------------------
 PERMISSIONS = {
     "student_dashboard":   ["student"],
     "faculty_dashboard":   ["faculty"],
     "own_records":         ["student", "admin"],
     "exam_schedule":       ["student", "faculty", "admin"],
+    "student_resources":   ["student", "admin"],
     "faculty_resources":   ["faculty", "admin"],
     "security_dashboard":  ["admin"],
     "incident_management": ["admin"],
@@ -175,8 +181,7 @@ def dashboard():
 
 
 # ---------------------------------------------------------------
-# DASHBOARDS AND PLACEHOLDER PAGES
-# The placeholder pages prove RBAC works. Phase 3 adds the real content.
+# DASHBOARDS
 # ---------------------------------------------------------------
 @app.route("/student")
 @login_required
@@ -199,28 +204,105 @@ def admin_dashboard():
     return render_template("admin_dashboard.html")
 
 
+# ---------------------------------------------------------------
+# UNIVERSITY PORTAL PAGES
+# ---------------------------------------------------------------
 @app.route("/academic-records")
 @login_required
 @permission_required("own_records")
 def academic_records():
-    return render_template("stub.html", title="Academic Records",
-                           message="Access granted. The real records are added in Phase 3.")
+    if g.user["role"] == "admin":
+        records = get_academic_records()                 # admin sees all students
+    else:
+        records = get_academic_records(g.user["id"])     # a student sees ONLY their own rows
+
+    log_activity(g.user["id"], "RESOURCE_ACCESS", "Viewed academic records")
+    total_credits = sum(r["credit_hours"] for r in records)
+    return render_template(
+        "academic_records.html",
+        records=records,
+        show_student=(g.user["role"] == "admin"),
+        total_credits=total_credits,
+    )
 
 
 @app.route("/exam-schedule")
 @login_required
 @permission_required("exam_schedule")
 def exam_schedule():
-    return render_template("stub.html", title="Examination Schedule",
-                           message="Access granted. The real schedule is added in Phase 3.")
+    log_activity(g.user["id"], "RESOURCE_ACCESS", "Viewed examination schedule")
+    return render_template("exam_schedule.html", exams=get_exam_schedule())
+
+
+@app.route("/student-resources")
+@login_required
+@permission_required("student_resources")
+def student_resources():
+    resources = get_visible_resources(g.user["role"], "student_resource")
+    return render_template(
+        "resources.html",
+        title="Student Resources",
+        intro="Guides and documents for students.",
+        resources=resources,
+    )
 
 
 @app.route("/faculty-resources")
 @login_required
 @permission_required("faculty_resources")
 def faculty_resources():
-    return render_template("stub.html", title="Faculty Resources",
-                           message="Access granted. The real documents are added in Phase 3.")
+    # Decoys are in this list for faculty. The page never tells the user which are decoys.
+    resources = get_visible_resources(g.user["role"], "faculty_document")
+    return render_template(
+        "resources.html",
+        title="Faculty Resources",
+        intro="Documents for teaching and examination staff.",
+        resources=resources,
+    )
+
+
+# ---------------------------------------------------------------
+# ONE ROUTE SERVES EVERY DOCUMENT (normal AND decoy)
+# This is where decoy interactions are detected, on the SERVER.
+# ---------------------------------------------------------------
+@app.route("/resource/<int:resource_id>")
+@login_required
+def view_resource(resource_id):
+    resource = get_resource(resource_id)
+    if resource is None:
+        abort(404)
+
+    # Step 1: normal role check using the document's own allowed_roles
+    if g.user["role"] not in resource["allowed_roles"].split(","):
+        log_activity(
+            g.user["id"],
+            "ACCESS_DENIED",
+            "Role '" + g.user["role"] + "' was denied access to '" + resource["title"] + "'",
+            resource["id"],
+        )
+        return render_template("access_denied.html", resource_name="this resource"), 403
+
+    # Step 2: is this a monitored decoy? (is_decoy is stored in the database,
+    # so the user cannot fake it or avoid it from the browser)
+    if resource["is_decoy"] == 1:
+        log_activity(
+            g.user["id"],
+            "DECOY_ACCESS",
+            "Opened monitored decoy '" + resource["title"] + "'",
+            resource["id"],
+        )
+        check_decoy_access(g.user, resource)   # Rule 1: creates a high-priority alert
+    else:
+        log_activity(
+            g.user["id"],
+            "RESOURCE_ACCESS",
+            "Opened '" + resource["title"] + "'",
+            resource["id"],
+        )
+
+    # Step 3: show the document. Decoy and normal look exactly the same to the user,
+    # so a snooping user is not warned that they were detected.
+    return render_template("resource_view.html", resource=resource)
 
 
 @app.route("/incidents")

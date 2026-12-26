@@ -1,0 +1,25 @@
+{% extends "base.html" %} {% block title %}{{ resource["title"] }} -
+HoneyCampus{% endblock %} {% block content %}
+<h3 class="mb-3">{{ resource["title"] }}</h3>
+
+<div class="hc-card">
+  <p class="text-muted">{{ resource["description"] }}</p>
+  <pre class="p-3 bg-light border rounded" style="white-space: pre-wrap">
+{{ resource["content"] }}</pre
+  >
+
+  {% if resource["category"] == "student_resource" %}
+  <a
+    href="{{ url_for('student_resources') }}"
+    class="btn btn-outline-primary btn-sm"
+    >Back to list</a
+  >
+  {% else %}
+  <a
+    href="{{ url_for('faculty_resources') }}"
+    class="btn btn-outline-primary btn-sm"
+    >Back to list</a
+  >
+  {% endif %}
+</div>
+{% endblock %}
