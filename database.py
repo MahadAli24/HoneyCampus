@@ -7,6 +7,7 @@ import sys
 import sqlite3
 from datetime import datetime
 from werkzeug.security import generate_password_hash
+from security import encrypt_text, sha256_hash, make_log_signature, verify_log_row
 
 # Build paths relative to this file so it works from any folder
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -43,6 +44,17 @@ DEMO_EXAM_SCHEDULE = [
     ("CS-201", "Data Structures",          "2027-01-16", "02:00 PM", "Hall A"),
     ("CS-210", "Database Systems",         "2027-01-19", "09:00 AM", "Lab 3"),
     ("EN-101", "English Composition",      "2027-01-21", "02:00 PM", "Hall C"),
+]
+
+# NEW in Phase 6: confidential records that are stored ENCRYPTED (AES-GCM).
+# Format: (title, secret text). The text is fake.
+DEMO_SECURE_RECORDS = [
+    ("Fee Waiver Approval - Ali Raza",
+     "Student: Ali Raza | Fee waiver: 40% approved | Approved by: Finance Committee | Valid: Fall 2026"),
+    ("Scholarship Decision - Fatima Noor",
+     "Student: Fatima Noor | Scholarship: Merit 50% | Approved by: Scholarship Committee | Valid until: Fall 2027"),
+    ("Disciplinary Case Summary #014",
+     "Case 014 | Student roll: S-1003 | Issue: Late submission dispute | Outcome: Written warning issued"),
 ]
 
 # Format: (title, description, category, content, is_decoy, allowed_roles)
@@ -217,7 +229,8 @@ def create_tables(conn):
         )
     """)
 
-    # Every important action is recorded here
+    # Every important action is recorded here (this is our audit log).
+    # integrity_hmac holds the HMAC signature of the row (Phase 6).
     conn.execute("""
         CREATE TABLE IF NOT EXISTS activity_logs (
             id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -263,7 +276,7 @@ def create_tables(conn):
         )
     """)
 
-    # NEW in Phase 3: each student's courses and grades
+    # Each student's courses and grades
     conn.execute("""
         CREATE TABLE IF NOT EXISTS academic_records (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -277,7 +290,7 @@ def create_tables(conn):
         )
     """)
 
-    # NEW in Phase 3: the examination timetable (same for everyone)
+    # The examination timetable (same for everyone)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS exam_schedule (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -286,6 +299,17 @@ def create_tables(conn):
             exam_date   TEXT NOT NULL,
             exam_time   TEXT NOT NULL,
             room        TEXT NOT NULL
+        )
+    """)
+
+    # NEW in Phase 6: confidential records stored ENCRYPTED.
+    # encrypted_data = AES-GCM "nonce:ciphertext". data_hash = SHA-256 of the original text.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS secure_records (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            title          TEXT NOT NULL,
+            encrypted_data TEXT NOT NULL,
+            data_hash      TEXT NOT NULL
         )
     """)
 
@@ -342,6 +366,38 @@ def create_demo_academic_data(conn):
             )
 
 
+def create_demo_secure_records(conn):
+    """NEW in Phase 6: store the confidential demo records ENCRYPTED (only if the table is empty).
+    The database never contains the readable text, only the ciphertext and a SHA-256 hash."""
+    count = conn.execute("SELECT COUNT(*) FROM secure_records").fetchone()[0]
+    if count > 0:
+        return
+
+    for title, secret_text in DEMO_SECURE_RECORDS:
+        conn.execute(
+            "INSERT INTO secure_records (title, encrypted_data, data_hash) VALUES (?, ?, ?)",
+            (title, encrypt_text(secret_text), sha256_hash(secret_text)),
+        )
+
+
+def sign_old_logs(conn):
+    """NEW in Phase 6: one-time upgrade. Log entries made before Phase 6 have no signature,
+    so we sign them. This only happens when NO entry is signed yet. After that, an entry
+    with a missing signature is treated as suspicious and is NOT signed automatically."""
+    signed = conn.execute(
+        "SELECT COUNT(*) FROM activity_logs WHERE integrity_hmac IS NOT NULL"
+    ).fetchone()[0]
+    if signed > 0:
+        return
+
+    for row in conn.execute("SELECT * FROM activity_logs").fetchall():
+        signature = make_log_signature(
+            row["id"], row["user_id"], row["activity_type"],
+            row["description"], row["resource_id"], row["timestamp"],
+        )
+        conn.execute("UPDATE activity_logs SET integrity_hmac = ? WHERE id = ?", (signature, row["id"]))
+
+
 def init_db():
     """Create the database folder, tables and demo data (safe to run many times)."""
     os.makedirs(DB_FOLDER, exist_ok=True)
@@ -350,6 +406,8 @@ def init_db():
     create_demo_users(conn)
     create_demo_resources(conn)
     create_demo_academic_data(conn)
+    create_demo_secure_records(conn)
+    sign_old_logs(conn)
     conn.commit()
     conn.close()
 
@@ -373,20 +431,25 @@ def get_user_by_id(user_id):
 
 
 def log_activity(user_id, activity_type, description, resource_id=None):
-    """Save one activity record. user_id can be None (e.g. unknown username).
-    The integrity_hmac column stays empty for now; Phase 6 will fill it."""
+    """Save one activity record and SIGN it with HMAC-SHA256 (Phase 6).
+    The signature includes the row's id, so we save the row first, then sign it.
+    user_id can be None (e.g. unknown username)."""
+    timestamp = current_time()
     conn = get_connection()
-    conn.execute(
+    cursor = conn.execute(
         "INSERT INTO activity_logs (user_id, activity_type, description, resource_id, timestamp) "
         "VALUES (?, ?, ?, ?, ?)",
-        (user_id, activity_type, description, resource_id, current_time()),
+        (user_id, activity_type, description, resource_id, timestamp),
     )
+    log_id = cursor.lastrowid
+    signature = make_log_signature(log_id, user_id, activity_type, description, resource_id, timestamp)
+    conn.execute("UPDATE activity_logs SET integrity_hmac = ? WHERE id = ?", (signature, log_id))
     conn.commit()
     conn.close()
 
 
 def set_user_status(username, status):
-    """Enable or disable an account. (Phase 5 will call this from the admin dashboard.)"""
+    """Enable or disable an account by username (used by the command-line testing helper)."""
     conn = get_connection()
     conn.execute("UPDATE users SET status = ? WHERE username = ?", (status, username))
     conn.commit()
@@ -438,6 +501,36 @@ def get_exam_schedule():
     return rows
 
 
+def get_secure_records():
+    """NEW in Phase 6: the encrypted confidential records (still encrypted)."""
+    conn = get_connection()
+    rows = conn.execute("SELECT * FROM secure_records ORDER BY id").fetchall()
+    conn.close()
+    return rows
+
+
+def get_secure_record(record_id):
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM secure_records WHERE id = ?", (record_id,)).fetchone()
+    conn.close()
+    return row
+
+
+def get_log_by_id(log_id):
+    """NEW in Phase 6: one activity log row (with its signature)."""
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM activity_logs WHERE id = ?", (log_id,)).fetchone()
+    conn.close()
+    return row
+
+
+def get_latest_log_id():
+    conn = get_connection()
+    latest = conn.execute("SELECT MAX(id) FROM activity_logs").fetchone()[0]
+    conn.close()
+    return latest or 1
+
+
 def create_alert(user_id, alert_type, severity, message, resource_id=None):
     """Save a security alert AND open an incident for it. Returns the alert id."""
     conn = get_connection()
@@ -471,17 +564,42 @@ def open_alert_exists(user_id, alert_type, resource_id):
     return row is not None
 
 
+def tamper_log(log_id, make_change):
+    """TESTING ONLY (Phase 6): edit a log entry directly in the database, bypassing the
+    app, like an attacker with database access would. The HMAC check will catch it.
+    'untamper' reverses the change."""
+    conn = get_connection()
+    if make_change:
+        conn.execute(
+            "UPDATE activity_logs SET description = description || ' [EDITED]' WHERE id = ?",
+            (log_id,),
+        )
+    else:
+        conn.execute(
+            "UPDATE activity_logs SET description = REPLACE(description, ' [EDITED]', '') WHERE id = ?",
+            (log_id,),
+        )
+    conn.commit()
+    conn.close()
+
+
 # ---------- Quick command-line checks ----------
 #   python database.py                  -> show users, resources, alerts and recent logs
 #   python database.py disable student2 -> disable an account (for testing)
 #   python database.py enable student2  -> enable it again
+#   python database.py tamper 5         -> secretly edit log #5 (to test HMAC detection)
+#   python database.py untamper 5       -> undo that edit
 if __name__ == "__main__":
     init_db()
+    args = sys.argv[1:]
 
-    if len(sys.argv) == 3 and sys.argv[1] in ("disable", "enable"):
-        new_status = "disabled" if sys.argv[1] == "disable" else "active"
-        set_user_status(sys.argv[2], new_status)
-        print(sys.argv[2], "is now", new_status)
+    if len(args) == 2 and args[0] in ("disable", "enable"):
+        new_status = "disabled" if args[0] == "disable" else "active"
+        set_user_status(args[1], new_status)
+        print(args[1], "is now", new_status)
+    elif len(args) == 2 and args[0] in ("tamper", "untamper") and args[1].isdigit():
+        tamper_log(int(args[1]), args[0] == "tamper")
+        print("Log #" + args[1], "was", "edited" if args[0] == "tamper" else "restored")
 
     print("Database ready at:", DB_PATH)
     conn = get_connection()
@@ -494,6 +612,9 @@ if __name__ == "__main__":
     for row in conn.execute("SELECT id, title, is_decoy, allowed_roles FROM resources"):
         print(" ", row["id"], "decoy =", row["is_decoy"], "|", row["title"], "|", row["allowed_roles"])
 
+    count = conn.execute("SELECT COUNT(*) FROM secure_records").fetchone()[0]
+    print("\nConfidential records stored encrypted:", count)
+
     print("\nLast 5 alerts:")
     alerts = conn.execute(
         "SELECT a.id, a.severity, a.alert_type, a.message, a.created_at, i.status "
@@ -504,11 +625,10 @@ if __name__ == "__main__":
         print(" ", row["id"], row["created_at"], row["severity"].upper(), row["alert_type"],
               "|", row["status"], "|", row["message"])
 
-    print("\nLast 10 activity logs:")
-    logs = conn.execute(
-        "SELECT id, user_id, activity_type, description, timestamp "
-        "FROM activity_logs ORDER BY id DESC LIMIT 10"
-    ).fetchall()
+    print("\nLast 10 activity logs (OK = HMAC verified, MODIFIED = HMAC check failed):")
+    logs = conn.execute("SELECT * FROM activity_logs ORDER BY id DESC LIMIT 10").fetchall()
     for row in logs:
-        print(" ", row["id"], row["timestamp"], row["activity_type"], "| user", row["user_id"], "|", row["description"])
+        status = "OK" if verify_log_row(row) else "MODIFIED"
+        print(" ", row["id"], row["timestamp"], "[" + status + "]", row["activity_type"],
+              "| user", row["user_id"], "|", row["description"])
     conn.close()

@@ -13,8 +13,12 @@ from werkzeug.security import check_password_hash
 from database import (
     init_db, get_user_by_username, get_user_by_id, log_activity,
     get_resource, get_visible_resources, get_academic_records, get_exam_schedule,
+    get_secure_records, get_secure_record, get_log_by_id, get_latest_log_id,
 )
-from security import get_csrf_token, check_csrf
+from security import (
+    get_csrf_token, check_csrf, decrypt_text, tamper_with, sha256_hash, hash_matches,
+    make_log_signature, signatures_match, verify_log_row,
+)
 from detection import check_decoy_access, check_failed_logins, check_denied_access
 from admin_helpers import (
     INCIDENT_STATUSES, get_dashboard_stats, get_alert_rows, get_recent_suspicious,
@@ -189,7 +193,7 @@ def dashboard():
 
 
 # ---------------------------------------------------------------
-# HEARTBEAT (NEW)
+# HEARTBEAT
 # Every logged-in page asks this route every 5 seconds: "is my account still active?"
 # It only answers yes/no about the caller's OWN session, changes nothing and logs
 # nothing, so it is safe to call again and again.
@@ -351,7 +355,109 @@ def admin_alerts():
 @login_required
 @permission_required("security_dashboard")
 def admin_logs():
-    return render_template("activity_logs.html", logs=get_all_logs(100))
+    # NEW in Phase 6: check the HMAC signature of every log row we are about to show
+    logs = []
+    broken = 0
+    for row in get_all_logs(100):
+        valid = verify_log_row(row)
+        if not valid:
+            broken += 1
+        logs.append({"row": row, "valid": valid})
+    return render_template("activity_logs.html", logs=logs, broken=broken)
+
+
+# ---------------------------------------------------------------
+# NEW in Phase 6: CRYPTOGRAPHY DEMONSTRATION PAGE (administrator only)
+# One page with working demos of AES-GCM, SHA-256 and HMAC.
+# ---------------------------------------------------------------
+@app.route("/admin/crypto", methods=["GET", "POST"])
+@login_required
+@permission_required("security_dashboard")
+def crypto_demo():
+    aes_result = None
+    sha_result = None
+    hmac_result = None
+    text_a = "Exam result: CS-101 = A"      # default texts for the SHA-256 comparison
+    text_b = "Exam result: CS-101 = B"
+
+    if request.method == "POST":
+        check_csrf()
+        demo = request.form.get("demo", "")
+
+        # ----- Demo 1: AES-GCM decrypt, or decrypt after tampering -----
+        if demo == "aes":
+            record = get_secure_record(request.form.get("record_id", type=int))
+            action = request.form.get("action", "")
+            if record is None:
+                flash("Record not found.", "danger")
+            elif action == "tamper":
+                # Change one character of the ciphertext, then try to decrypt it
+                changed = tamper_with(record["encrypted_data"])
+                aes_result = {
+                    "mode": "tamper", "title": record["title"],
+                    "stored": changed, "plaintext": decrypt_text(changed),
+                }
+            else:
+                aes_result = {
+                    "mode": "decrypt", "title": record["title"],
+                    "stored": record["encrypted_data"],
+                    "plaintext": decrypt_text(record["encrypted_data"]),
+                }
+                # Reading confidential data is an administrator action, so it is logged
+                log_activity(g.user["id"], "ADMIN_ACTION",
+                             "Decrypted confidential record '" + record["title"] + "'")
+
+        # ----- Demo 2a: SHA-256 of two texts -----
+        elif demo == "sha_text":
+            text_a = request.form.get("text_a", "")[:300]
+            text_b = request.form.get("text_b", "")[:300]
+            hash_a = sha256_hash(text_a)
+            hash_b = sha256_hash(text_b)
+            sha_result = {"mode": "text", "hash_a": hash_a, "hash_b": hash_b, "same": hash_a == hash_b}
+
+        # ----- Demo 2b: verify the stored hash of every encrypted record -----
+        elif demo == "sha_records":
+            checks = []
+            for record in get_secure_records():
+                plain = decrypt_text(record["encrypted_data"])
+                ok = plain is not None and hash_matches(plain, record["data_hash"])
+                checks.append({"title": record["title"], "hash": record["data_hash"], "ok": ok})
+            sha_result = {"mode": "records", "checks": checks}
+
+        # ----- Demo 3: HMAC verification of one audit log record -----
+        elif demo == "hmac":
+            log = get_log_by_id(request.form.get("log_id", type=int))
+            pretend_text = request.form.get("pretend_description", "").strip()[:300]
+            if log is None:
+                flash("Log record not found.", "danger")
+            else:
+                # If the admin typed a "pretend" description, we test what would happen
+                # if an attacker had changed it. The real database is NOT modified.
+                description_used = pretend_text if pretend_text else log["description"]
+                recomputed = make_log_signature(
+                    log["id"], log["user_id"], log["activity_type"],
+                    description_used, log["resource_id"], log["timestamp"],
+                )
+                stored = log["integrity_hmac"]
+                hmac_result = {
+                    "log": log,
+                    "description_used": description_used,
+                    "altered": pretend_text != "",
+                    "stored": stored,
+                    "recomputed": recomputed,
+                    "match": stored is not None and signatures_match(recomputed, stored),
+                }
+
+    return render_template(
+        "crypto_demo.html",
+        records=get_secure_records(),
+        aes_result=aes_result,
+        sha_result=sha_result,
+        hmac_result=hmac_result,
+        text_a=text_a,
+        text_b=text_b,
+        default_log_id=get_latest_log_id(),
+    )
 
 
 # ---------------------------------------------------------------

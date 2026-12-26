@@ -1,0 +1,313 @@
+{% extends "base.html" %} {% block title %}Cryptography Demo - HoneyCampus{%
+endblock %} {% block content %}
+<h3 class="mb-1">Cryptography Demonstration</h3>
+<p class="text-muted mb-4">
+  Live, working examples of the cryptography used by HoneyCampus. Keys are kept
+  in separate files (<code>aes_key.txt</code>, <code>hmac_key.txt</code>), never
+  inside the database.
+</p>
+
+{# ================= 1. AES-GCM ================= #}
+<div class="hc-card mb-4">
+  <div class="hc-section-title">
+    1. AES-256-GCM: encryption of confidential records
+  </div>
+  <p class="small text-muted">
+    These records are stored in the database
+    <strong>only as ciphertext</strong>. Decrypting needs the AES key. GCM mode
+    also detects any change to the encrypted data.
+  </p>
+
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Record</th>
+          <th>What the database stores</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td>{{ r["title"] }}</td>
+          <td><code class="small">{{ r["encrypted_data"][:50] }}...</code></td>
+          <td class="text-nowrap">
+            <form
+              method="post"
+              action="{{ url_for('crypto_demo') }}"
+              class="d-inline"
+            >
+              <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+              />
+              <input type="hidden" name="demo" value="aes" />
+              <input type="hidden" name="record_id" value="{{ r['id'] }}" />
+              <button
+                type="submit"
+                name="action"
+                value="decrypt"
+                class="btn btn-primary btn-sm"
+              >
+                Decrypt
+              </button>
+              <button
+                type="submit"
+                name="action"
+                value="tamper"
+                class="btn btn-outline-danger btn-sm"
+              >
+                Tamper test
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if aes_result %}
+  <hr />
+  <p class="mb-1"><strong>{{ aes_result["title"] }}</strong></p>
+  <p class="mb-1 small text-muted">
+    {% if aes_result["mode"] == "tamper" %} Before: ciphertext after an attacker
+    changed ONE character {% else %} Before: ciphertext exactly as stored in the
+    database {% endif %}
+  </p>
+  <code class="small d-block mb-3" style="word-break: break-all"
+    >{{ aes_result["stored"] }}</code
+  >
+
+  <p class="mb-1 small text-muted">
+    After: result of decrypting with the AES key
+  </p>
+  {% if aes_result["plaintext"] is none %}
+  <div class="alert alert-danger mb-0">
+    ✗ <strong>Decryption FAILED.</strong> The GCM authentication tag does not
+    match, so the data was modified (or the key is wrong). No wrong text is ever
+    shown.
+  </div>
+  {% else %}
+  <div class="alert alert-success mb-0">
+    ✓ <strong>Decrypted successfully:</strong><br />{{ aes_result["plaintext"]
+    }}
+  </div>
+  {% endif %} {% endif %}
+</div>
+
+{# ================= 2. SHA-256 ================= #}
+<div class="hc-card mb-4">
+  <div class="hc-section-title">
+    2. SHA-256: integrity (a fingerprint of data)
+  </div>
+  <p class="small text-muted">
+    The same text always gives the same hash. Change
+    <strong>one character</strong> and the hash is completely different. A hash
+    cannot be turned back into the text.
+  </p>
+
+  {# Demo 2a: compare two texts #}
+  <form method="post" action="{{ url_for('crypto_demo') }}" class="mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="demo" value="sha_text" />
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label" for="text_a">Original text</label>
+        <input
+          type="text"
+          class="form-control"
+          id="text_a"
+          name="text_a"
+          maxlength="300"
+          value="{{ text_a }}"
+        />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="text_b">Modified text</label>
+        <input
+          type="text"
+          class="form-control"
+          id="text_b"
+          name="text_b"
+          maxlength="300"
+          value="{{ text_b }}"
+        />
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm mt-3">
+      Calculate SHA-256 of both
+    </button>
+  </form>
+
+  {% if sha_result and sha_result["mode"] == "text" %}
+  <div class="mb-3">
+    <p class="mb-1 small text-muted">Hash of original text</p>
+    <code class="small d-block mb-2" style="word-break: break-all"
+      >{{ sha_result["hash_a"] }}</code
+    >
+    <p class="mb-1 small text-muted">Hash of modified text</p>
+    <code class="small d-block mb-2" style="word-break: break-all"
+      >{{ sha_result["hash_b"] }}</code
+    >
+    {% if sha_result["same"] %}
+    <span class="badge bg-success">SAME hash: the texts are identical</span>
+    {% else %}
+    <span class="badge bg-danger">DIFFERENT hash: the data was changed</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <hr />
+
+  {# Demo 2b: verify stored hashes of the encrypted records #}
+  <form method="post" action="{{ url_for('crypto_demo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="demo" value="sha_records" />
+    <button type="submit" class="btn btn-primary btn-sm">
+      Verify integrity of the stored records
+    </button>
+    <span class="small text-muted ms-2"
+      >Decrypts each record, hashes it, and compares with the hash saved
+      earlier.</span
+    >
+  </form>
+
+  {% if sha_result and sha_result["mode"] == "records" %}
+  <table class="table table-sm align-middle mt-3 mb-0">
+    <thead>
+      <tr>
+        <th>Record</th>
+        <th>Stored SHA-256</th>
+        <th>Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in sha_result["checks"] %}
+      <tr>
+        <td>{{ c["title"] }}</td>
+        <td><code class="small">{{ c["hash"][:24] }}...</code></td>
+        <td>
+          {% if c["ok"] %}<span class="badge bg-success">✓ Integrity OK</span>
+          {% else %}<span class="badge bg-danger">✗ Failed</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+{# ================= 3. HMAC ================= #}
+<div class="hc-card mb-4">
+  <div class="hc-section-title">3. HMAC-SHA256: protecting the audit log</div>
+  <p class="small text-muted">
+    Anyone can calculate a SHA-256 hash, so an attacker who edits a log could
+    also fix its hash. An HMAC needs a <strong>secret key</strong>, so only
+    HoneyCampus can create a valid signature. Every activity-log entry is signed
+    when it is saved.
+  </p>
+
+  <form method="post" action="{{ url_for('crypto_demo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="demo" value="hmac" />
+    <div class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label" for="log_id">Log record number (#)</label>
+        <input
+          type="number"
+          class="form-control"
+          id="log_id"
+          name="log_id"
+          min="1"
+          value="{{ default_log_id }}"
+          required
+        />
+      </div>
+      <div class="col-md-9">
+        <label class="form-label" for="pretend_description">
+          Optional: pretend an attacker changed the description to...</label
+        >
+        <input
+          type="text"
+          class="form-control"
+          id="pretend_description"
+          name="pretend_description"
+          maxlength="300"
+          placeholder="Leave empty to verify the record as stored"
+        />
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm mt-3">
+      Verify audit record
+    </button>
+  </form>
+
+  {% if hmac_result %}
+  <hr />
+  <table class="table table-sm mb-3">
+    <tr>
+      <th style="width: 25%">Record</th>
+      <td>
+        #{{ hmac_result["log"]["id"] }} | {{ hmac_result["log"]["timestamp"] }}
+        | {{ hmac_result["log"]["activity_type"] }}
+      </td>
+    </tr>
+    <tr>
+      <th>Description checked</th>
+      <td>
+        {{ hmac_result["description_used"] }} {% if hmac_result["altered"]
+        %}<span class="badge bg-warning text-dark">simulated change</span>{%
+        endif %}
+      </td>
+    </tr>
+    <tr>
+      <th>HMAC stored in database</th>
+      <td>
+        <code class="small" style="word-break: break-all"
+          >{{ hmac_result["stored"] or "(none)" }}</code
+        >
+      </td>
+    </tr>
+    <tr>
+      <th>HMAC recalculated now</th>
+      <td>
+        <code class="small" style="word-break: break-all"
+          >{{ hmac_result["recomputed"] }}</code
+        >
+      </td>
+    </tr>
+  </table>
+  {% if hmac_result["match"] %}
+  <div class="alert alert-success mb-0">
+    ✓ <strong>MATCH:</strong> this record has not been modified.
+  </div>
+  {% else %}
+  <div class="alert alert-danger mb-0">
+    ✗ <strong>MISMATCH:</strong> this record was modified, so it cannot be
+    trusted.
+  </div>
+  {% endif %} {% endif %}
+
+  <p class="small text-muted mt-3 mb-0">
+    To test a <em>real</em> change in the database, run
+    <code>python database.py tamper 5</code> in the terminal, then open Activity
+    Logs and look at row 5. Undo it with
+    <code>python database.py untamper 5</code>.
+  </p>
+</div>
+
+{# ================= 4. Passwords ================= #}
+<div class="hc-card">
+  <div class="hc-section-title">
+    4. Password hashing (Werkzeug PBKDF2-SHA256)
+  </div>
+  <p class="small text-muted mb-2">
+    Passwords are never stored. Only a salted, slow hash is saved, so even the
+    administrator cannot read anyone's password. Start of your own stored value:
+  </p>
+  <code class="small">{{ g.user["password_hash"][:30] }}...</code>
+</div>
+{% endblock %}

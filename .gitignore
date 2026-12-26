@@ -1,5 +1,6 @@
- venv/
+venv/
 __pycache__/
 secret_key.txt
 aes_key.txt
+hmac_key.txt
 database/*.db
