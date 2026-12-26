@@ -189,6 +189,21 @@ def dashboard():
 
 
 # ---------------------------------------------------------------
+# HEARTBEAT (NEW)
+# Every logged-in page asks this route every 5 seconds: "is my account still active?"
+# It only answers yes/no about the caller's OWN session, changes nothing and logs
+# nothing, so it is safe to call again and again.
+# ---------------------------------------------------------------
+@app.route("/session-check")
+def session_check():
+    user = None
+    if "user_id" in session:
+        user = get_user_by_id(session["user_id"])
+    active = user is not None and user["status"] == "active"
+    return {"active": active}
+
+
+# ---------------------------------------------------------------
 # STUDENT AND FACULTY DASHBOARDS
 # ---------------------------------------------------------------
 @app.route("/student")

@@ -69,5 +69,37 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    {# LIVE RELOAD: pages that only SHOW data (and never record activity) put {%
+    set auto_reload = true %} at the top, and then reload every 10 seconds. To
+    change the speed, change the number 10000 (milliseconds). #} {% if g.user
+    and auto_reload %}
+    <script>
+      setTimeout(function () {
+        location.reload();
+      }, 10000);
+    </script>
+    {% endif %} {# HEARTBEAT: runs on EVERY logged-in page. Every 5 seconds it
+    asks the server "is my account still active?". If not (for example the
+    administrator disabled it), the page reloads and the server sends the user
+    to the login page. The page is NOT reloaded otherwise, so nothing is logged
+    and typing is not lost. #} {% if g.user %}
+    <script>
+      setInterval(function () {
+        fetch("{{ url_for('session_check') }}")
+          .then(function (response) {
+            return response.json();
+          })
+          .then(function (data) {
+            if (!data.active) {
+              location.reload();
+            }
+          })
+          .catch(function () {
+            // If the server cannot be reached, just try again next time
+          });
+      }, 5000);
+    </script>
+    {% endif %}
   </body>
 </html>
