@@ -4,6 +4,7 @@ HoneyCampus{% endblock %} {% block content %}
 <h3 class="mb-1">Security Dashboard</h3>
 <p class="text-muted mb-4">
   Welcome, {{ g.user["full_name"] }}. Live overview of HoneyCampus activity.
+  <span class="badge bg-success">Auto-refreshes every 10 seconds</span>
 </p>
 
 {# ----- Statistic cards ----- #}
@@ -96,4 +97,12 @@ HoneyCampus{% endblock %} {% block content %}
   <div class="hc-section-title">Recent login activities</div>
   {{ activity_table(logins) }}
 </div>
+
+{# Auto-refresh: reload this page every 10 seconds (10000 milliseconds). To
+change the speed, change the number 10000. #}
+<script>
+  setTimeout(function () {
+    location.reload();
+  }, 10000);
+</script>
 {% endblock %}

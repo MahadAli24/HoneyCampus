@@ -2,8 +2,9 @@
 title %}Incidents - HoneyCampus{% endblock %} {% block content %}
 <h3 class="mb-3">Incidents</h3>
 
-{# Filter buttons #}
+{# Filter buttons: click one to show only incidents with that status #}
 <div class="mb-3">
+  <span class="text-muted me-2">Filter by status:</span>
   <a
     href="{{ url_for('incidents') }}"
     class="btn btn-sm {{ 'btn-primary' if current_status is none else 'btn-outline-primary' }}"
