@@ -15,7 +15,7 @@ from database import (
     get_resource, get_visible_resources, get_academic_records, get_exam_schedule,
 )
 from security import get_csrf_token, check_csrf
-from detection import check_decoy_access
+from detection import check_decoy_access, check_failed_logins, check_denied_access
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -102,7 +102,7 @@ def permission_required(permission):
                     "ACCESS_DENIED",
                     "Role '" + g.user["role"] + "' was denied access to " + request.path,
                 )
-                # Phase 4 will call the "repeated denied access" detection rule here
+                check_denied_access(g.user)   # Rule 3: repeated denied access
                 return render_template(
                     "access_denied.html",
                     resource_name=permission.replace("_", " "),
@@ -147,6 +147,8 @@ def login():
         # Same message for "wrong user" and "wrong password" so attackers learn nothing
         user_id = user["id"] if user else None
         log_activity(user_id, "LOGIN_FAILED", "Failed login attempt for username '" + username + "'")
+        if user is not None:
+            check_failed_logins(user)   # Rule 2: repeated failed logins on a real account
         flash("Invalid username or password.", "danger")
         return render_template("login.html"), 401
 
@@ -280,6 +282,7 @@ def view_resource(resource_id):
             "Role '" + g.user["role"] + "' was denied access to '" + resource["title"] + "'",
             resource["id"],
         )
+        check_denied_access(g.user)   # Rule 3: repeated denied access
         return render_template("access_denied.html", resource_name="this resource"), 403
 
     # Step 2: is this a monitored decoy? (is_decoy is stored in the database,
