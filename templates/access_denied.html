@@ -1,14 +1,15 @@
-{% extends "base.html" %} {% block title %}Access Denied - HoneyCampus{%
-endblock %} {% block content %}
-<div class="hc-card border-danger">
-  <h3 class="text-danger">🚫 Access Denied</h3>
-  <p>
-    Your role (<strong>{{ g.user["role"] }}</strong>) is not allowed to open
-    <strong>{{ resource_name }}</strong>.
-  </p>
-  <p class="text-muted">This attempt has been recorded in the activity log.</p>
-  <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm"
-    >Back to my dashboard</a
-  >
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}Access Denied - HoneyCampus{% endblock %}
+
+{% block content %}
+<div class="hc-card hc-denied">
+    <span class="hc-chip hc-chip-red">{{ icon("lock") }}</span>
+    <h1 class="h3 fw-bold">Access denied</h1>
+    <p>Your role (<strong>{{ g.user["role"] }}</strong>) is not allowed to open
+       <strong>{{ resource_name }}</strong>.</p>
+    <p class="hc-sub">This attempt has been recorded in the activity log.</p>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Back to my dashboard</a>
 </div>
 {% endblock %}

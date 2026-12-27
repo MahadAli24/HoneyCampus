@@ -1,32 +1,30 @@
-{% extends "base.html" %} {% from "macros.html" import alert_table %} {% set
-auto_reload = true %} {% block title %}Incidents - HoneyCampus{% endblock %} {%
-block content %}
-<h3 class="mb-3">Incidents</h3>
+{% extends "base.html" %}
+{% from "macros.html" import alert_table %}
+{% set auto_reload = true %}
 
-{# Filter buttons: click one to show only incidents with that status #}
-<div class="mb-3">
-  <span class="text-muted me-2">Filter by status:</span>
-  <a
-    href="{{ url_for('incidents') }}"
-    class="btn btn-sm {{ 'btn-primary' if current_status is none else 'btn-outline-primary' }}"
-    >All</a
-  >
-  <a
-    href="{{ url_for('incidents', status='open') }}"
-    class="btn btn-sm {{ 'btn-primary' if current_status == 'open' else 'btn-outline-primary' }}"
-    >Open</a
-  >
-  <a
-    href="{{ url_for('incidents', status='under_investigation') }}"
-    class="btn btn-sm {{ 'btn-primary' if current_status == 'under_investigation' else 'btn-outline-primary' }}"
-    >Under investigation</a
-  >
-  <a
-    href="{{ url_for('incidents', status='resolved') }}"
-    class="btn btn-sm {{ 'btn-primary' if current_status == 'resolved' else 'btn-outline-primary' }}"
-    >Resolved</a
-  >
+{% block title %}Incidents - HoneyCampus{% endblock %}
+
+{% block content %}
+<div class="hc-page-head">
+    <div>
+        <h1>Incidents</h1>
+        <p>Every alert opens an incident. Investigate it, add notes and decide what to do.</p>
+    </div>
 </div>
 
-<div class="hc-card">{{ alert_table(incidents) }}</div>
+{# Filter tabs: click one to show only incidents with that status #}
+<div class="hc-tabs">
+    <a href="{{ url_for('incidents') }}"
+       class="hc-tab {{ 'active' if current_status is none }}">All</a>
+    <a href="{{ url_for('incidents', status='open') }}"
+       class="hc-tab {{ 'active' if current_status == 'open' }}">Open</a>
+    <a href="{{ url_for('incidents', status='under_investigation') }}"
+       class="hc-tab {{ 'active' if current_status == 'under_investigation' }}">Under investigation</a>
+    <a href="{{ url_for('incidents', status='resolved') }}"
+       class="hc-tab {{ 'active' if current_status == 'resolved' }}">Resolved</a>
+</div>
+
+<div class="hc-card">
+    {{ alert_table(incidents) }}
+</div>
 {% endblock %}

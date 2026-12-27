@@ -1,59 +1,54 @@
-{% extends "base.html" %} {% from "macros.html" import activity_badge %} {% set
-auto_reload = true %} {% block title %}Activity Logs - HoneyCampus{% endblock %}
-{% block content %}
-<h3 class="mb-1">Activity Logs</h3>
-<p class="text-muted mb-3">
-  The latest 100 recorded events, newest first. Every entry is signed with
-  HMAC-SHA256, and the signature is checked each time this page loads.
-</p>
+{% extends "base.html" %}
+{% from "macros.html" import activity_badge %}
+{% set auto_reload = true %}
 
-{# Summary of the integrity check #} {% if broken > 0 %}
-<div class="alert alert-danger">
-  ⚠ <strong>{{ broken }}</strong> record(s) FAILED the HMAC integrity check.
-  They may have been modified outside the application.
+{% block title %}Activity Logs - HoneyCampus{% endblock %}
+
+{% block content %}
+<div class="hc-page-head">
+    <div>
+        <h1>Activity Logs</h1>
+        <p>The latest 100 events, newest first. Every entry is signed with HMAC-SHA256
+           and checked each time this page loads.</p>
+    </div>
 </div>
+
+{# Summary of the integrity check #}
+{% if broken > 0 %}
+<div class="alert alert-danger"><strong>{{ broken }}</strong> record(s) FAILED the HMAC integrity check.
+    They may have been modified outside the application.</div>
 {% else %}
-<div class="alert alert-success">
-  ✓ All {{ logs|length }} records shown passed the HMAC integrity check.
-</div>
+<div class="alert alert-success">All {{ logs|length }} records shown passed the HMAC integrity check.</div>
 {% endif %}
 
 <div class="hc-card">
-  <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Time</th>
-          <th>User</th>
-          <th>Activity</th>
-          <th>Description</th>
-          <th>Integrity</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in logs %} {% set l = item["row"] %}
-        <tr class="{{ '' if item['valid'] else 'table-danger' }}">
-          <td>{{ l["id"] }}</td>
-          <td class="text-nowrap">{{ l["timestamp"] }}</td>
-          <td>{{ l["username"] or "unknown" }}</td>
-          <td>{{ activity_badge(l["activity_type"]) }}</td>
-          <td>{{ l["description"] }}</td>
-          <td>
-            {% if item["valid"] %}
-            <span class="badge bg-success">✓ Verified</span>
-            {% else %}
-            <span class="badge bg-danger">✗ Modified</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% else %}
-        <tr>
-          <td colspan="6" class="text-muted">No activity yet.</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr><th>#</th><th>Time</th><th>User</th><th>Activity</th><th>Description</th><th>Integrity</th></tr>
+            </thead>
+            <tbody>
+                {% for item in logs %}
+                {% set l = item["row"] %}
+                <tr class="{{ '' if item['valid'] else 'table-danger' }}">
+                    <td class="hc-sub">{{ l["id"] }}</td>
+                    <td class="text-nowrap">{{ l["timestamp"] }}</td>
+                    <td>{{ l["username"] or "unknown" }}</td>
+                    <td>{{ activity_badge(l["activity_type"]) }}</td>
+                    <td>{{ l["description"] }}</td>
+                    <td>
+                        {% if item["valid"] %}
+                        <span class="hc-pill hc-pill-green">Verified</span>
+                        {% else %}
+                        <span class="hc-pill hc-pill-red">Modified</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="hc-empty">No activity yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% endblock %}

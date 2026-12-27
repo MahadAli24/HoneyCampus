@@ -1,106 +1,123 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% block title %}HoneyCampus{% endblock %}</title>
-    <link
-      href="{{ url_for('static', filename='css/bootstrap.min.css') }}"
-      rel="stylesheet"
-    />
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/style.css') }}"
-    />
-  </head>
-  <body>
-    <div class="hc-layout">
-      {# The sidebar only appears when someone is logged in #} {% if g.user %}
-      <aside class="hc-sidebar">
-        <div class="hc-sidebar-brand">🍯 HoneyCampus</div>
+{%- from "macros.html" import icon, initials -%}
 
-        <div class="hc-user-box">
-          <div class="hc-user-name">{{ g.user["full_name"] }}</div>
-          <span class="badge bg-primary">{{ g.user["role"] }}</span>
+{# One sidebar link. It lights up when you are on its page. #}
+{% macro nav_link(endpoint, label, icon_name, also="") -%}
+<a href="{{ url_for(endpoint) }}"
+   class="hc-nav-link {{ 'active' if request.endpoint == endpoint or request.endpoint == also }}">
+    {{ icon(icon_name) }}<span>{{ label }}</span>
+</a>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}HoneyCampus{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{{ 'hc-app' if g.user else 'hc-auth' }}">
+<div class="hc-layout">
+
+    {# The sidebar only appears when someone is logged in #}
+    {% if g.user %}
+    <aside class="hc-sidebar">
+        <div class="hc-brand">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="HoneyCampus logo">
+            <div>
+                <div class="hc-brand-name">HoneyCampus</div>
+                <div class="hc-brand-sub">SECURE CAMPUS PORTAL</div>
+            </div>
         </div>
 
-        <nav class="hc-nav">
-          {% if g.user["role"] == "student" %}
-          <a href="{{ url_for('student_dashboard') }}">Dashboard</a>
-          <a href="{{ url_for('academic_records') }}">Academic Records</a>
-          <a href="{{ url_for('exam_schedule') }}">Exam Schedule</a>
-          <a href="{{ url_for('student_resources') }}">Student Resources</a>
-          {% elif g.user["role"] == "faculty" %}
-          <a href="{{ url_for('faculty_dashboard') }}">Dashboard</a>
-          <a href="{{ url_for('exam_schedule') }}">Exam Schedule</a>
-          <a href="{{ url_for('faculty_resources') }}">Faculty Resources</a>
-          {% elif g.user["role"] == "admin" %}
-          <div class="hc-nav-label">Security</div>
-          <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
-          <a href="{{ url_for('admin_alerts') }}">Alerts</a>
-          <a href="{{ url_for('incidents') }}">Incidents</a>
-          <a href="{{ url_for('admin_logs') }}">Activity Logs</a>
-          <a href="{{ url_for('users_page') }}">Users</a>
-          <a href="{{ url_for('crypto_demo') }}">Crypto Demo</a>
-          <div class="hc-nav-label">University Portal</div>
-          <a href="{{ url_for('academic_records') }}">Academic Records</a>
-          <a href="{{ url_for('exam_schedule') }}">Exam Schedule</a>
-          <a href="{{ url_for('student_resources') }}">Student Resources</a>
-          <a href="{{ url_for('faculty_resources') }}">Faculty Resources</a>
-          {% endif %}
+        <div class="hc-user-card">
+            <div class="hc-avatar">{{ initials(g.user["full_name"]) }}</div>
+            <div>
+                <div class="hc-user-name">{{ g.user["full_name"] }}</div>
+                <div class="hc-user-role">{{ g.user["role"] }}</div>
+            </div>
+        </div>
+
+        <nav>
+            {% if g.user["role"] == "student" %}
+                {{ nav_link("student_dashboard", "Dashboard", "grid") }}
+                {{ nav_link("academic_records", "Academic Records", "book") }}
+                {{ nav_link("exam_schedule", "Exam Schedule", "calendar") }}
+                {{ nav_link("student_resources", "Student Resources", "folder") }}
+            {% elif g.user["role"] == "faculty" %}
+                {{ nav_link("faculty_dashboard", "Dashboard", "grid") }}
+                {{ nav_link("exam_schedule", "Exam Schedule", "calendar") }}
+                {{ nav_link("faculty_resources", "Faculty Resources", "file") }}
+            {% elif g.user["role"] == "admin" %}
+                <div class="hc-nav-label">Security</div>
+                {{ nav_link("admin_dashboard", "Dashboard", "grid") }}
+                {{ nav_link("admin_alerts", "Alerts", "bell") }}
+                {{ nav_link("incidents", "Incidents", "alert", "incident_detail") }}
+                {{ nav_link("admin_logs", "Activity Logs", "list") }}
+                {{ nav_link("users_page", "Users", "users") }}
+                {{ nav_link("crypto_demo", "Crypto Lab", "key") }}
+                <div class="hc-nav-label">University Portal</div>
+                {{ nav_link("academic_records", "Academic Records", "book") }}
+                {{ nav_link("exam_schedule", "Exam Schedule", "calendar") }}
+                {{ nav_link("student_resources", "Student Resources", "folder") }}
+                {{ nav_link("faculty_resources", "Faculty Resources", "file") }}
+            {% endif %}
         </nav>
 
         {# Logout is a POST form with a CSRF token #}
         <form method="post" action="{{ url_for('logout') }}" class="hc-logout">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="btn btn-outline-light btn-sm w-100">
-            Log out
-          </button>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="hc-logout-btn">{{ icon("logout") }} Log out</button>
         </form>
-      </aside>
-      {% endif %}
-
-      <main class="{{ 'hc-content' if g.user else 'hc-login-wrap' }}">
-        {# Flash messages: short notices such as "You have been logged out" #}
-        {% with messages = get_flashed_messages(with_categories=true) %} {% for
-        category, message in messages %}
-        <div class="alert alert-{{ category }}">{{ message }}</div>
-        {% endfor %} {% endwith %} {% block content %}{% endblock %}
-      </main>
-    </div>
-
-    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
-
-    {# LIVE RELOAD: pages that only SHOW data (and never record activity) put {%
-    set auto_reload = true %} at the top, and then reload every 10 seconds. To
-    change the speed, change the number 10000 (milliseconds). #} {% if g.user
-    and auto_reload %}
-    <script>
-      setTimeout(function () {
-        location.reload();
-      }, 10000);
-    </script>
-    {% endif %} {# HEARTBEAT: runs on EVERY logged-in page. Every 5 seconds it
-    asks the server "is my account still active?". If not (for example the
-    administrator disabled it), the page reloads and the server sends the user
-    to the login page. The page is NOT reloaded otherwise, so nothing is logged
-    and typing is not lost. #} {% if g.user %}
-    <script>
-      setInterval(function () {
-        fetch("{{ url_for('session_check') }}")
-          .then(function (response) {
-            return response.json();
-          })
-          .then(function (data) {
-            if (!data.active) {
-              location.reload();
-            }
-          })
-          .catch(function () {
-            // If the server cannot be reached, just try again next time
-          });
-      }, 5000);
-    </script>
+    </aside>
     {% endif %}
-  </body>
+
+    <main class="{{ 'hc-content' if g.user else 'hc-auth-wrap' }}">
+        {# Flash messages: short notices such as "You have been logged out".
+           The login page replaces this block with its own. #}
+        {% block flashes %}
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+        {% endblock %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+{# LIVE RELOAD: pages that only SHOW data (and never record activity) put
+   {% set auto_reload = true %} at the top, and then reload every 10 seconds.
+   To change the speed, change the number 10000 (milliseconds). #}
+{% if g.user and auto_reload %}
+<script>
+    setTimeout(function () {
+        location.reload();
+    }, 10000);
+</script>
+{% endif %}
+
+{# HEARTBEAT: runs on EVERY logged-in page. Every 5 seconds it asks the server
+   "is my account still active?". If not (for example the administrator disabled it),
+   the page reloads and the server sends the user to the login page.
+   The page is NOT reloaded otherwise, so nothing is logged and typing is not lost. #}
+{% if g.user %}
+<script>
+    setInterval(function () {
+        fetch("{{ url_for('session_check') }}")
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (!data.active) {
+                    location.reload();
+                }
+            })
+            .catch(function () {
+                // If the server cannot be reached, just try again next time
+            });
+    }, 5000);
+</script>
+{% endif %}
+</body>
 </html>

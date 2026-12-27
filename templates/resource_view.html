@@ -1,25 +1,22 @@
-{% extends "base.html" %} {% block title %}{{ resource["title"] }} -
-HoneyCampus{% endblock %} {% block content %}
-<h3 class="mb-3">{{ resource["title"] }}</h3>
+{% extends "base.html" %}
+
+{% block title %}{{ resource["title"] }} - HoneyCampus{% endblock %}
+
+{% block content %}
+{% if resource["category"] == "student_resource" %}
+<a href="{{ url_for('student_resources') }}" class="hc-back">← Back to Student Resources</a>
+{% else %}
+<a href="{{ url_for('faculty_resources') }}" class="hc-back">← Back to Faculty Resources</a>
+{% endif %}
+
+<div class="hc-page-head">
+    <div>
+        <h1>{{ resource["title"] }}</h1>
+        <p>{{ resource["description"] }}</p>
+    </div>
+</div>
 
 <div class="hc-card">
-  <p class="text-muted">{{ resource["description"] }}</p>
-  <pre class="p-3 bg-light border rounded" style="white-space: pre-wrap">
-{{ resource["content"] }}</pre
-  >
-
-  {% if resource["category"] == "student_resource" %}
-  <a
-    href="{{ url_for('student_resources') }}"
-    class="btn btn-outline-primary btn-sm"
-    >Back to list</a
-  >
-  {% else %}
-  <a
-    href="{{ url_for('faculty_resources') }}"
-    class="btn btn-outline-primary btn-sm"
-    >Back to list</a
-  >
-  {% endif %}
+    <pre class="hc-doc">{{ resource["content"] }}</pre>
 </div>
 {% endblock %}

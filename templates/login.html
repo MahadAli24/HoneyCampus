@@ -1,38 +1,84 @@
-{% extends "base.html" %} {% block title %}Login - HoneyCampus{% endblock %} {%
-block content %}
-<div class="hc-card hc-login-card">
-  <h3 class="mb-1">🍯 HoneyCampus</h3>
-  <p class="text-muted">University Portal Login</p>
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
 
-  <form method="post" action="{{ url_for('login') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+{% block title %}Sign in - HoneyCampus{% endblock %}
 
-    <div class="mb-3">
-      <label class="form-label" for="username">Username</label>
-      <input
-        type="text"
-        class="form-control"
-        id="username"
-        name="username"
-        maxlength="50"
-        required
-        autofocus
-      />
-    </div>
+{# The login page shows its own flash messages inside the form panel #}
+{% block flashes %}{% endblock %}
 
-    <div class="mb-3">
-      <label class="form-label" for="password">Password</label>
-      <input
-        type="password"
-        class="form-control"
-        id="password"
-        name="password"
-        maxlength="200"
-        required
-      />
-    </div>
+{% block content %}
+<div class="hc-login-card">
 
-    <button type="submit" class="btn btn-primary w-100">Log in</button>
-  </form>
+    {# ----- Left: brand panel ----- #}
+    <section class="hc-login-hero">
+        <div class="hc-brand">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="HoneyCampus logo">
+            <div>
+                <div class="hc-brand-name">HoneyCampus</div>
+                <div class="hc-brand-sub">SECURE CAMPUS PORTAL</div>
+            </div>
+        </div>
+
+        <div>
+            <h2>Welcome to the hive.</h2>
+            <p>A university portal that quietly watches for suspicious behaviour, so the whole hive stays safe.</p>
+            <ul class="hc-hero-points">
+                <li><span class="hc-icon-box">{{ icon("shield") }}</span> Role-based access control</li>
+                <li><span class="hc-icon-box">{{ icon("hexagon") }}</span> Decoy tripwires on "confidential" files</li>
+                <li><span class="hc-icon-box">{{ icon("lock") }}</span> Encrypted records and signed audit logs</li>
+            </ul>
+        </div>
+
+        <small>Demo system · all data is synthetic</small>
+    </section>
+
+    {# ----- Right: sign-in form ----- #}
+    <section class="hc-login-form">
+        <h1>Sign in</h1>
+        <p class="text-muted mb-4">Use your university account to continue.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="post" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label class="form-label" for="username">Username</label>
+            <div class="hc-input mb-3">
+                {{ icon("user") }}
+                <input type="text" class="form-control" id="username" name="username"
+                       maxlength="50" required autofocus autocomplete="username">
+            </div>
+
+            <label class="form-label" for="password">Password</label>
+            <div class="hc-input mb-4">
+                {{ icon("lock") }}
+                <input type="password" class="form-control" id="password" name="password"
+                       maxlength="200" required autocomplete="current-password">
+                <button type="button" class="hc-show-btn" id="toggle-password">SHOW</button>
+            </div>
+
+            <button type="submit" class="hc-btn-login">Sign in</button>
+        </form>
+
+        <p class="hc-login-foot">Trouble signing in? Contact the university IT helpdesk.</p>
+    </section>
 </div>
+
+<script>
+    // Show / hide the password while typing
+    document.getElementById("toggle-password").addEventListener("click", function () {
+        var box = document.getElementById("password");
+        if (box.type === "password") {
+            box.type = "text";
+            this.textContent = "HIDE";
+        } else {
+            box.type = "password";
+            this.textContent = "SHOW";
+        }
+    });
+</script>
 {% endblock %}

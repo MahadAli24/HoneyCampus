@@ -1,24 +1,29 @@
-{% extends "base.html" %} {% block title %}{{ title }} - HoneyCampus{% endblock
-%} {% block content %}
-<h3 class="mb-1">{{ title }}</h3>
-<p class="text-muted mb-4">{{ intro }}</p>
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+
+{% block title %}{{ title }} - HoneyCampus{% endblock %}
+
+{% block content %}
+<div class="hc-page-head">
+    <div>
+        <h1>{{ title }}</h1>
+        <p>{{ intro }}</p>
+    </div>
+</div>
 
 {# Every document looks the same here. Decoys are NOT marked, on purpose. #}
-<div class="row g-3">
-  {% for r in resources %}
-  <div class="col-md-6">
-    <div class="hc-card h-100">
-      <h5>{{ r["title"] }}</h5>
-      <p class="text-muted">{{ r["description"] }}</p>
-      <a
-        href="{{ url_for('view_resource', resource_id=r['id']) }}"
-        class="btn btn-primary btn-sm"
-        >Open</a
-      >
+<div class="row g-4">
+    {% for r in resources %}
+    <div class="col-md-6 col-xl-4">
+        <a href="{{ url_for('view_resource', resource_id=r['id']) }}" class="hc-card hc-action">
+            <span class="hc-chip hc-chip-blue">{{ icon("file") }}</span>
+            <h5>{{ r["title"] }}</h5>
+            <p>{{ r["description"] }}</p>
+            <span class="hc-action-go">Open document {{ icon("arrow") }}</span>
+        </a>
     </div>
-  </div>
-  {% else %}
-  <p>No documents available.</p>
-  {% endfor %}
+    {% else %}
+    <p class="hc-empty">No documents available.</p>
+    {% endfor %}
 </div>
 {% endblock %}

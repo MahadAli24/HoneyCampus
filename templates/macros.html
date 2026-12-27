@@ -1,118 +1,153 @@
-{# macros.html: small reusable pieces used by several admin pages #} {# Coloured
-badge for alert severity #} {% macro severity_badge(severity) %} {% if severity
-== "high" %}<span class="badge bg-danger">HIGH</span> {% elif severity ==
-"medium" %}<span class="badge bg-warning text-dark">MEDIUM</span> {% else
-%}<span class="badge bg-secondary">LOW</span>{% endif %} {% endmacro %} {#
-Coloured badge for incident status #} {% macro status_badge(status) %} {% if
-status == "open" %}<span class="badge bg-danger">Open</span> {% elif status ==
-"under_investigation" %}<span class="badge bg-warning text-dark"
-  >Under investigation</span
->
-{% else %}<span class="badge bg-success">Resolved</span>{% endif %} {% endmacro
-%} {# Coloured badge for the type of activity #} {% macro
-activity_badge(activity_type) %} {% if activity_type == "DECOY_ACCESS" %}<span
-  class="badge bg-danger"
-  >{{ activity_type }}</span
->
-{% elif activity_type in ["ACCESS_DENIED", "LOGIN_FAILED", "LOGIN_BLOCKED"]
-%}<span class="badge bg-warning text-dark">{{ activity_type }}</span> {% elif
-activity_type == "ADMIN_ACTION" %}<span class="badge bg-info text-dark"
-  >{{ activity_type }}</span
->
-{% else %}<span class="badge bg-secondary">{{ activity_type }}</span>{% endif %}
-{% endmacro %} {# One statistic card on the dashboard #} {% macro
-stat_card(label, value, color) %}
-<div class="col-6 col-lg-3">
-  <div class="hc-card hc-stat hc-stat-{{ color }}">
-    <div class="hc-stat-number">{{ value }}</div>
-    <div class="hc-stat-label">{{ label }}</div>
-  </div>
+{# macros.html: small reusable pieces used by many pages #}
+
+{# ---------- Icons (inline SVG, so no extra files and no internet needed) ----------
+   Use like this:  {{ icon("bell") }} #}
+{% macro icon(name) %}
+<svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {% if name == "grid" %}
+    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+    {% elif name == "bell" %}
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+    {% elif name == "alert" %}
+    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+    {% elif name == "users" %}
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    {% elif name == "user" %}
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+    {% elif name == "file" %}
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+    {% elif name == "folder" %}
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    {% elif name == "lock" %}
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    {% elif name == "key" %}
+    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+    {% elif name == "list" %}
+    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+    {% elif name == "logout" %}
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+    {% elif name == "calendar" %}
+    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+    {% elif name == "book" %}
+    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+    {% elif name == "shield" %}
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    {% elif name == "hexagon" %}
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+    {% elif name == "arrow" %}
+    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+    {% elif name == "clock" %}
+    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+    {% endif %}
+</svg>
+{% endmacro %}
+
+
+{# ---------- Two-letter initials for an avatar, e.g. "Dr. Imran Shah" -> IS ---------- #}
+{% macro initials(full_name) %}
+{%- set parts = full_name.split() -%}
+{%- if parts|length > 1 -%}{{ parts[-2][0] }}{{ parts[-1][0] }}{%- elif parts|length == 1 -%}{{ parts[0][0] }}{%- endif -%}
+{% endmacro %}
+
+
+{# ---------- Coloured labels ---------- #}
+{% macro severity_badge(severity) %}
+{% if severity == "high" %}<span class="hc-pill hc-pill-red">High</span>
+{% elif severity == "medium" %}<span class="hc-pill hc-pill-yellow">Medium</span>
+{% else %}<span class="hc-pill hc-pill-gray">Low</span>{% endif %}
+{% endmacro %}
+
+{% macro status_badge(status) %}
+{% if status == "open" %}<span class="hc-pill hc-pill-red">Open</span>
+{% elif status == "under_investigation" %}<span class="hc-pill hc-pill-yellow">Under investigation</span>
+{% else %}<span class="hc-pill hc-pill-green">Resolved</span>{% endif %}
+{% endmacro %}
+
+{% macro activity_badge(activity_type) %}
+{% set tones = {"DECOY_ACCESS": "red", "ACCESS_DENIED": "yellow", "LOGIN_FAILED": "yellow", "LOGIN_BLOCKED": "yellow", "ADMIN_ACTION": "blue", "LOGIN_SUCCESS": "green"} %}
+<span class="hc-pill hc-pill-{{ tones.get(activity_type, 'gray') }}">{{ activity_type.replace("_", " ").title() }}</span>
+{% endmacro %}
+
+
+{# ---------- Dashboard statistic card ---------- #}
+{% macro stat_card(label, value, tone, icon_name) %}
+<div class="col-sm-6 col-xl-3">
+    <div class="hc-card hc-stat">
+        <span class="hc-chip hc-chip-{{ tone }}">{{ icon(icon_name) }}</span>
+        <div>
+            <div class="hc-stat-number hc-num-{{ tone }}">{{ value }}</div>
+            <div class="hc-stat-label">{{ label }}</div>
+        </div>
+    </div>
 </div>
-{% endmacro %} {# Simple bar chart made with Bootstrap progress bars (no
-JavaScript needed) #} {% macro bar_chart(bars, pretty_labels) %} {% for bar in
-bars %}
-<div class="mb-3">
-  <div class="d-flex justify-content-between small">
-    <span
-      >{{ bar["label"].replace("_", " ").title() if pretty_labels else
-      bar["label"] }}</span
-    >
-    <strong>{{ bar["count"] }}</strong>
-  </div>
-  <div class="progress" style="height: 10px">
-    <div class="progress-bar" style="width: {{ bar['percent'] }}%;"></div>
-  </div>
-</div>
-{% else %}
-<p class="text-muted mb-0">No data yet.</p>
-{% endfor %} {% endmacro %} {# Table of activity log entries #} {% macro
-activity_table(logs) %}
+{% endmacro %}
+
+
+{# ---------- Bar chart made with plain HTML and CSS ---------- #}
+{% macro bar_chart(bars, pretty_labels, tone) %}
+    {% for bar in bars %}
+    <div class="hc-bar">
+        <div class="hc-bar-top">
+            <span>{{ bar["label"].replace("_", " ").title() if pretty_labels else bar["label"] }}</span>
+            <strong>{{ bar["count"] }}</strong>
+        </div>
+        <div class="hc-bar-track">
+            <div class="hc-bar-fill hc-bar-{{ tone }}" style="width: {{ bar['percent'] }}%;"></div>
+        </div>
+    </div>
+    {% else %}
+    <p class="hc-empty">Nothing here yet.</p>
+    {% endfor %}
+{% endmacro %}
+
+
+{# ---------- Vertical activity timeline ---------- #}
+{% macro activity_timeline(logs) %}
+{% set tones = {"DECOY_ACCESS": "red", "ACCESS_DENIED": "yellow", "LOGIN_FAILED": "yellow", "LOGIN_BLOCKED": "yellow", "ADMIN_ACTION": "blue", "LOGIN_SUCCESS": "green"} %}
+<ul class="hc-timeline">
+    {% for l in logs %}
+    <li class="hc-dot-{{ tones.get(l['activity_type'], 'gray') }}">
+        <div class="hc-tl-text">{{ l["description"] }}</div>
+        <div class="hc-tl-meta">
+            {{ activity_badge(l["activity_type"]) }}
+            <span>{{ l["username"] or "unknown" }} · {{ l["timestamp"] }}</span>
+        </div>
+    </li>
+    {% else %}
+    <li class="hc-empty">No activity yet.</li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
+
+{# ---------- Table of alerts, each with its incident status and an Investigate button ---------- #}
+{% macro alert_table(alerts) %}
 <div class="table-responsive">
-  <table class="table table-sm align-middle mb-0">
-    <thead>
-      <tr>
-        <th>Time</th>
-        <th>User</th>
-        <th>Activity</th>
-        <th>Description</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for l in logs %}
-      <tr>
-        <td class="text-nowrap">{{ l["timestamp"] }}</td>
-        <td>{{ l["username"] or "unknown" }}</td>
-        <td>{{ activity_badge(l["activity_type"]) }}</td>
-        <td>{{ l["description"] }}</td>
-      </tr>
-      {% else %}
-      <tr>
-        <td colspan="4" class="text-muted">No activity yet.</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endmacro %} {# Table of alerts, each with its incident status and an Open
-button #} {% macro alert_table(alerts) %}
-<div class="table-responsive">
-  <table class="table table-sm align-middle mb-0">
-    <thead>
-      <tr>
-        <th>#</th>
-        <th>Time</th>
-        <th>Severity</th>
-        <th>Type</th>
-        <th>Account</th>
-        <th>Details</th>
-        <th>Incident</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for a in alerts %}
-      <tr>
-        <td>{{ a["alert_id"] }}</td>
-        <td class="text-nowrap">{{ a["created_at"] }}</td>
-        <td>{{ severity_badge(a["severity"]) }}</td>
-        <td>{{ a["alert_type"].replace("_", " ").title() }}</td>
-        <td>{{ a["username"] or "-" }}</td>
-        <td>{{ a["message"] }}</td>
-        <td>{{ status_badge(a["incident_status"]) }}</td>
-        <td>
-          <a
-            href="{{ url_for('incident_detail', incident_id=a['incident_id']) }}"
-            class="btn btn-primary btn-sm"
-            >Open</a
-          >
-        </td>
-      </tr>
-      {% else %}
-      <tr>
-        <td colspan="8" class="text-muted">No alerts yet.</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+    <table class="table align-middle">
+        <thead>
+            <tr><th>Severity</th><th>Alert</th><th>Account</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for a in alerts %}
+            <tr>
+                <td>{{ severity_badge(a["severity"]) }}</td>
+                <td>
+                    <div class="fw-semibold">{{ a["alert_type"].replace("_", " ").title() }}
+                        <span class="hc-sub">#{{ a["alert_id"] }}</span></div>
+                    <div class="hc-sub">{{ a["message"] }}</div>
+                    <div class="hc-sub">{{ a["created_at"] }}</div>
+                </td>
+                <td>{{ a["username"] or "-" }}</td>
+                <td>{{ status_badge(a["incident_status"]) }}</td>
+                <td class="text-end">
+                    <a href="{{ url_for('incident_detail', incident_id=a['incident_id']) }}"
+                       class="btn btn-outline-primary btn-sm">Investigate</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="hc-empty">No alerts here. All quiet in the hive.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
 {% endmacro %}

@@ -1,100 +1,136 @@
-{% extends "base.html" %} {% from "macros.html" import stat_card, bar_chart,
-alert_table, activity_table %} {% set auto_reload = true %} {% block title
-%}Security Dashboard - HoneyCampus{% endblock %} {% block content %}
-<h3 class="mb-1">Security Dashboard</h3>
-<p class="text-muted mb-4">
-  Welcome, {{ g.user["full_name"] }}. Live overview of HoneyCampus activity.
-  <span class="badge bg-success">Auto-refreshes every 10 seconds</span>
-</p>
+{% extends "base.html" %}
+{% from "macros.html" import icon, stat_card, bar_chart, alert_table, activity_timeline, status_badge %}
+{% set auto_reload = true %}
+
+{% block title %}Security Dashboard - HoneyCampus{% endblock %}
+
+{% block content %}
+<div class="hc-page-head">
+    <div>
+        <h1>Security Dashboard</h1>
+        <p>Welcome back, {{ g.user["full_name"] }}. Here is what is happening in the hive.</p>
+    </div>
+    <span class="hc-live"><span class="hc-live-dot"></span> Live · refreshes every 10 seconds</span>
+</div>
+
+{# ----- Status banner: changes colour when something needs attention ----- #}
+{% if stats["unresolved_incidents"] > 0 %}
+<div class="hc-banner hc-banner-alert">
+    <div class="hc-banner-text">
+        <span class="hc-banner-icon">{{ icon("alert") }}</span>
+        <div>
+            <strong>{{ stats["unresolved_incidents"] }} incident{{ "s" if stats["unresolved_incidents"] != 1 }} need your attention</strong><br>
+            <span>{{ stats["decoy_interactions"] }} decoy interaction(s) recorded so far.</span>
+        </div>
+    </div>
+    <a href="{{ url_for('incidents') }}" class="hc-btn-light">Review incidents {{ icon("arrow") }}</a>
+</div>
+{% else %}
+<div class="hc-banner hc-banner-calm">
+    <div class="hc-banner-text">
+        <span class="hc-banner-icon">{{ icon("shield") }}</span>
+        <div>
+            <strong>All quiet in the hive</strong><br>
+            <span>No unresolved incidents. The decoys are armed and watching.</span>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 {# ----- Statistic cards ----- #}
-<div class="row g-3 mb-4">
-  {{ stat_card("Total users", stats["total_users"], "blue") }} {{
-  stat_card("Active users", stats["active_users"], "green") }} {{
-  stat_card("Disabled users", stats["disabled_users"], "orange") }} {{
-  stat_card("Total security alerts", stats["total_alerts"], "blue") }} {{
-  stat_card("High-priority alerts", stats["high_alerts"], "red") }} {{
-  stat_card("Decoy interactions", stats["decoy_interactions"], "red") }} {{
-  stat_card("Unresolved incidents", stats["unresolved_incidents"], "orange") }}
-</div>
-
-{# ----- Charts ----- #}
 <div class="row g-4 mb-4">
-  <div class="col-md-6">
-    <div class="hc-card h-100">
-      <div class="hc-section-title">Alerts by type</div>
-      {{ bar_chart(alert_bars, true) }}
-    </div>
-  </div>
-  <div class="col-md-6">
-    <div class="hc-card h-100">
-      <div class="hc-section-title">Decoy interactions by resource</div>
-      {{ bar_chart(decoy_bars, false) }}
-    </div>
-  </div>
+    {{ stat_card("High-priority alerts", stats["high_alerts"], "red", "alert") }}
+    {{ stat_card("Decoy interactions", stats["decoy_interactions"], "honey", "hexagon") }}
+    {{ stat_card("Total security alerts", stats["total_alerts"], "blue", "bell") }}
+    {{ stat_card("Unresolved incidents", stats["unresolved_incidents"], "yellow", "clock") }}
 </div>
 
-{# ----- Incidents summary ----- #}
-<div class="hc-card mb-4">
-  <div class="hc-section-title">Incidents</div>
-  <div class="row text-center">
-    <div class="col-4">
-      <a
-        href="{{ url_for('incidents', status='open') }}"
-        class="text-decoration-none"
-      >
-        <div class="hc-stat-number text-danger">
-          {{ stats["incidents_open"] }}
+{# ----- Recent alerts + side cards ----- #}
+{% set total = stats["total_alerts"] %}
+{% set high = stats["high_alerts"] %}
+{% set high_pct = (high * 100 / total)|round|int if total > 0 else 0 %}
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-8">
+        <div class="hc-card h-100">
+            <div class="hc-section-title">
+                <span>Recent security alerts</span>
+                <a href="{{ url_for('admin_alerts') }}" class="btn btn-outline-primary btn-sm">View all</a>
+            </div>
+            {{ alert_table(recent_alerts) }}
         </div>
-        <div class="hc-stat-label">Open</div>
-      </a>
     </div>
-    <div class="col-4">
-      <a
-        href="{{ url_for('incidents', status='under_investigation') }}"
-        class="text-decoration-none"
-      >
-        <div class="hc-stat-number text-warning">
-          {{ stats["incidents_investigating"] }}
+
+    <div class="col-xl-4">
+        <div class="d-flex flex-column gap-4 h-100">
+
+            <div class="hc-card">
+                <div class="hc-section-title">Alerts by severity</div>
+                <div class="hc-donut" style="{% if total > 0 %}background: conic-gradient(var(--hc-red) 0 {{ high_pct }}%, var(--hc-yellow) {{ high_pct }}% 100%);{% else %}background: #e9edf4;{% endif %}">
+                    <div class="hc-donut-center"><strong>{{ total }}</strong><span>alerts</span></div>
+                </div>
+                <div class="hc-legend">
+                    <span><i style="background: var(--hc-red);"></i>High {{ high }}</span>
+                    <span><i style="background: var(--hc-yellow);"></i>Medium {{ total - high }}</span>
+                </div>
+            </div>
+
+            <div class="hc-card">
+                <div class="hc-section-title">Accounts</div>
+                <div class="hc-mini">
+                    <div><strong>{{ stats["total_users"] }}</strong><span>Total</span></div>
+                    <div><strong class="hc-num-green">{{ stats["active_users"] }}</strong><span>Active</span></div>
+                    <div><strong class="hc-num-red">{{ stats["disabled_users"] }}</strong><span>Disabled</span></div>
+                </div>
+            </div>
+
         </div>
-        <div class="hc-stat-label">Under investigation</div>
-      </a>
     </div>
-    <div class="col-4">
-      <a
-        href="{{ url_for('incidents', status='resolved') }}"
-        class="text-decoration-none"
-      >
-        <div class="hc-stat-number text-success">
-          {{ stats["incidents_resolved"] }}
+</div>
+
+{# ----- Incidents + charts ----- #}
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="hc-card h-100">
+            <div class="hc-section-title">Incident status</div>
+            <a class="hc-kv" href="{{ url_for('incidents', status='open') }}">
+                {{ status_badge("open") }}<strong>{{ stats["incidents_open"] }}</strong>
+            </a>
+            <a class="hc-kv" href="{{ url_for('incidents', status='under_investigation') }}">
+                {{ status_badge("under_investigation") }}<strong>{{ stats["incidents_investigating"] }}</strong>
+            </a>
+            <a class="hc-kv" href="{{ url_for('incidents', status='resolved') }}">
+                {{ status_badge("resolved") }}<strong>{{ stats["incidents_resolved"] }}</strong>
+            </a>
         </div>
-        <div class="hc-stat-label">Resolved</div>
-      </a>
     </div>
-  </div>
+    <div class="col-lg-4">
+        <div class="hc-card h-100">
+            <div class="hc-section-title">Alerts by type</div>
+            {{ bar_chart(alert_bars, true, "blue") }}
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="hc-card h-100">
+            <div class="hc-section-title">Decoy interactions by resource</div>
+            {{ bar_chart(decoy_bars, false, "red") }}
+        </div>
+    </div>
 </div>
 
-{# ----- Recent alerts ----- #}
-<div class="hc-card mb-4">
-  <div class="d-flex justify-content-between align-items-center">
-    <div class="hc-section-title">Recent security alerts</div>
-    <a
-      href="{{ url_for('admin_alerts') }}"
-      class="btn btn-outline-primary btn-sm mb-2"
-      >View all</a
-    >
-  </div>
-  {{ alert_table(recent_alerts) }}
-</div>
-
-{# ----- Recent activity ----- #}
-<div class="hc-card mb-4">
-  <div class="hc-section-title">Recent suspicious activities</div>
-  {{ activity_table(suspicious) }}
-</div>
-
-<div class="hc-card">
-  <div class="hc-section-title">Recent login activities</div>
-  {{ activity_table(logins) }}
+{# ----- Live activity feeds ----- #}
+<div class="row g-4">
+    <div class="col-xl-6">
+        <div class="hc-card h-100">
+            <div class="hc-section-title">Recent suspicious activity</div>
+            {{ activity_timeline(suspicious) }}
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="hc-card h-100">
+            <div class="hc-section-title">Recent logins</div>
+            {{ activity_timeline(logins) }}
+        </div>
+    </div>
 </div>
 {% endblock %}
